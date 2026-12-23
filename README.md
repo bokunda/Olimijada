@@ -6,11 +6,12 @@ A platform where bots play against each other. You add a program written in Java
 |---|---|
 | `api/` | NestJS, Prisma, PostgreSQL, and running bots in Docker |
 | `web/` | Angular application |
+| `deploy/` | The whole application in Docker, for a server ([instructions](deploy/README.md)) |
 | `Demo/` | The version from 2018, kept as a reference ([instructions](Demo/README.md)) |
 | `Docs/guide/` | User guide in [English](Docs/guide/en/README.md) and [Serbian](Docs/guide/sr/README.md) |
 | `Docs/` | The original documentation |
 
-## Setup
+## Setup for development
 
 You need Node 24 and Docker running.
 
@@ -70,6 +71,8 @@ Each bot runs in its own container with no network, no disk writes, no root, 96 
 
 - `npm --prefix api test`: game rules, tournament schedule, ELO, passwords and malicious bots (needs Docker)
 - `npm --prefix api run test:flow`: the whole flow through a running API. It creates test accounts in the local database and makes one of them an administrator.
+
+GitHub runs both on every pull request, the second one against the packaged application from `deploy/`.
 
 ---
 
@@ -147,7 +150,7 @@ Tournaments<br><br>
 
 ## Licence
 
-Source code can be found on [github](https://github.com/georgeOsdDev/markdown-edit), licenced under [MIT](http://opensource.org/licenses/mit-license.php).
+[MIT](LICENSE)
 
 Developed by [Jelena Colic](https://github.com/jelenacolic), Nikola Pajovic, David Anicic and [Bokunda](https://github.com/bokunda).
 © 2018.

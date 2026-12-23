@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
-process.loadEnvFile('.env');
-const BASE = `http://127.0.0.1:${process.env.PORT ?? 3000}/api`;
+if (existsSync('.env')) process.loadEnvFile('.env');
+const BASE = process.env.API_URL ?? `http://127.0.0.1:${process.env.PORT ?? 3000}/api`;
 
 function client() {
   let cookie = '';
@@ -165,7 +165,8 @@ assert.equal((await a('GET', `/matches/${plain.id}`)).status, 200);
 const newTournament = { name: 'Test tournament', game: 'CONNECT_FOUR', format: 'LEAGUE' };
 await fails(a('POST', '/tournaments', newTournament), 403, 'ADMIN_ONLY');
 await fails(a('GET', '/admin/users'), 403, 'ADMIN_ONLY');
-execFileSync(process.execPath, ['dist/make-admin.js', accountA.username]);
+const [command, ...args] = process.env.ADMIN_COMMAND?.split(' ') ?? [process.execPath, 'dist/make-admin.js'];
+execFileSync(command, [...args, accountA.username]);
 const [league, cup] = await Promise.all(
   ['LEAGUE', 'CUP'].map(async (format) => (await a('POST', '/tournaments', { ...newTournament, format })).body.id),
 );

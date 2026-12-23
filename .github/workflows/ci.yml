@@ -1,0 +1,72 @@
+name: CI
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - run: docker pull -q node:24-alpine && docker pull -q python:3.13-alpine
+      - run: npm test
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+
+  # Starts the application the way it runs on a server and goes through everything a user can do.
+  flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Make settings for this run
+        run: |
+          secret() { openssl rand -hex 24; }
+          printf 'SITE_ADDRESS=:80\nPOSTGRES_PASSWORD=%s\nJWT_SECRET=%s\nINVITE_CODE=%s\n' "$(secret)" "$(secret)" "$(secret)" > deploy/.env
+      - run: docker compose -f deploy/compose.yaml up -d --build --wait --wait-timeout 180 web
+      - name: Whole flow
+        working-directory: api
+        run: node --env-file=../deploy/.env test/flow.mjs
+        env:
+          API_URL: http://127.0.0.1/api
+          ADMIN_COMMAND: docker compose -f ../deploy/compose.yaml exec -T api node dist/make-admin.js
+      - if: failure()
+        run: docker compose -f deploy/compose.yaml logs --tail 100
