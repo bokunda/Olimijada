@@ -13,9 +13,16 @@ model Korisnik {
   id          Int      @id @default(autoincrement())
   username    String   @unique
   lozinkaHash String?
+  admin       Boolean  @default(false)
+  banovan     Boolean  @default(false)
   kreiran     DateTime @default(now())
   botovi      Bot[]
   mecevi      Mec[]
+}
+
+enum Igra {
+  XOX
+  CETIRI_U_NIZU
 }
 
 enum Jezik {
@@ -26,6 +33,7 @@ enum Jezik {
 model Bot {
   id         Int      @id @default(autoincrement())
   naziv      String
+  igra       Igra
   jezik      Jezik
   kod        String
   obrisan    Boolean  @default(false)
@@ -34,8 +42,52 @@ model Bot {
   korisnik   Korisnik @relation(fields: [korisnikId], references: [id])
   meceviX    Mec[]    @relation("BotX")
   meceviO    Mec[]    @relation("BotO")
+  /// Racunaju se samo mecevi izmedju botova razlicitih vlasnika.
+  elo        Int      @default(1000)
+  pobede     Int      @default(0)
+  nereseno   Int      @default(0)
+  porazi     Int      @default(0)
+  prijave    Prijava[]
 
   @@index([korisnikId])
+}
+
+enum TipTurnira {
+  LIGA
+  KUP
+}
+
+enum StatusTurnira {
+  PRIJAVE
+  U_TOKU
+  ZAVRSEN
+  OTKAZAN
+}
+
+model Turnir {
+  id         Int           @id @default(autoincrement())
+  naziv      String
+  igra       Igra
+  tip        TipTurnira
+  status     StatusTurnira @default(PRIJAVE)
+  /// Bot koji je osvojio turnir
+  pobednikId Int?
+  kreiran    DateTime      @default(now())
+  prijave    Prijava[]
+  mecevi     Mec[]
+
+  @@index([status])
+}
+
+model Prijava {
+  turnirId Int
+  botId    Int
+  /// Redni broj po ELO rejtingu, dodeljuje se na pocetku turnira
+  nosilac  Int?
+  turnir   Turnir @relation(fields: [turnirId], references: [id])
+  bot      Bot    @relation(fields: [botId], references: [id])
+
+  @@id([turnirId, botId])
 }
 
 enum StatusMeca {
@@ -47,21 +99,31 @@ enum StatusMeca {
 
 model Mec {
   id          Int        @id @default(autoincrement())
+  igra        Igra
   status      StatusMeca @default(CEKA)
+  pokusaja    Int        @default(0)
   botXId      Int
   botOId      Int
   botX        Bot        @relation("BotX", fields: [botXId], references: [id])
   botO        Bot        @relation("BotO", fields: [botOId], references: [id])
-  pokrenuoId  Int
-  pokrenuo    Korisnik   @relation(fields: [pokrenuoId], references: [id])
+  /// Null za meceve turnira
+  pokrenuoId  Int?
+  pokrenuo    Korisnik?  @relation(fields: [pokrenuoId], references: [id])
+  turnirId    Int?
+  turnir      Turnir?    @relation(fields: [turnirId], references: [id])
+  kolo        Int?
+  par         Int?
   /// "X", "O" ili null (nereseno ili nezavrsen mec)
   pobednik    String?
   razlog      String?
   potezi      Json       @default("[]")
+  /// Koliko ELO poena je dobio X, a izgubio O. Null ako se mec ne rangira.
+  eloPromena  Int?
   dnevnikX    String     @default("")
   dnevnikO    String     @default("")
   kreiran     DateTime   @default(now())
   zavrsen     DateTime?
 
+  @@index([turnirId])
   @@index([status])
 }

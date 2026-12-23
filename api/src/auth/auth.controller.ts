@@ -63,6 +63,7 @@ export class AuthController {
     if (!korisnik?.lozinkaHash || !ispravna) {
       throw new UnauthorizedException('Pogrešno korisničko ime ili lozinka.');
     }
+    if (korisnik.banovan) throw new ForbiddenException('Nalog je blokiran.');
     return this.zapocniSesiju(korisnik, odgovor);
   }
 
@@ -75,16 +76,16 @@ export class AuthController {
   @Get('ja')
   @UseGuards(PrijavljenGuard)
   ja(@Trenutni() sesija: Sesija) {
-    return { username: sesija.username };
+    return { username: sesija.username, admin: sesija.admin };
   }
 
-  private async zapocniSesiju({ id, username }: Sesija, odgovor: Response) {
-    odgovor.cookie(KOLACIC, await this.jwt.signAsync({ id, username }), {
+  private async zapocniSesiju({ id, username, admin }: Sesija, odgovor: Response) {
+    odgovor.cookie(KOLACIC, await this.jwt.signAsync({ id }), {
       httpOnly: true,
       sameSite: 'strict',
       secure: process.env.NODE_ENV === 'production',
       maxAge: TRAJANJE_MS,
     });
-    return { username };
+    return { username, admin };
   }
 }

@@ -1,10 +1,10 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, UseGuards,
+  BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, UseGuards,
 } from '@nestjs/common';
 import { IsEnum, IsString, Length, MaxLength } from 'class-validator';
 import { PrijavljenGuard, type Sesija, Trenutni } from '../auth/prijavljen.guard.js';
 import { BazaService } from '../baza/baza.service.js';
-import { Jezik } from '../generated/prisma/enums.js';
+import { Igra, Jezik } from '../generated/prisma/enums.js';
 
 const MAX_BOTOVA = 20;
 
@@ -12,6 +12,9 @@ class NoviBotDto {
   @IsString()
   @Length(2, 30, { message: 'Naziv mora imati 2-30 znakova.' })
   naziv: string;
+
+  @IsEnum(Igra, { message: 'Nepoznata igra.' })
+  igra: Igra;
 
   @IsEnum(Jezik, { message: 'Podržani su samo .js i .py fajlovi.' })
   jezik: Jezik;
@@ -30,8 +33,8 @@ export class BotoviController {
   @Get()
   async svi(@Trenutni() ja: Sesija) {
     const botovi = await this.baza.bot.findMany({
-      where: { obrisan: false },
-      select: { id: true, naziv: true, jezik: true, korisnik: { select: { id: true, username: true } } },
+      where: { obrisan: false, korisnik: { banovan: false } },
+      select: { id: true, naziv: true, igra: true, jezik: true, elo: true, korisnik: { select: { id: true, username: true } } },
       orderBy: { id: 'asc' },
     });
     return botovi.map(({ korisnik, ...bot }) => ({ ...bot, vlasnik: korisnik.username, moj: korisnik.id === ja.id }));
@@ -42,7 +45,7 @@ export class BotoviController {
     const broj = await this.baza.bot.count({ where: { korisnikId: ja.id, obrisan: false } });
     if (broj >= MAX_BOTOVA) throw new BadRequestException(`Možeš imati najviše ${MAX_BOTOVA} botova.`);
     const { id } = await this.baza.bot.create({
-      data: { naziv: dto.naziv, jezik: dto.jezik, kod: dto.kod, korisnikId: ja.id },
+      data: { naziv: dto.naziv, igra: dto.igra, jezik: dto.jezik, kod: dto.kod, korisnikId: ja.id },
     });
     return { id };
   }
@@ -50,6 +53,10 @@ export class BotoviController {
   @Delete(':id')
   @HttpCode(204)
   async obrisi(@Param('id', ParseIntPipe) id: number, @Trenutni() ja: Sesija) {
+    const naTurniru = await this.baza.prijava.count({
+      where: { botId: id, bot: { korisnikId: ja.id }, turnir: { status: { in: ['PRIJAVE', 'U_TOKU'] } } },
+    });
+    if (naTurniru) throw new ConflictException('Bot je prijavljen na turnir. Odjavi ga ili sačekaj kraj.');
     // Red ostaje u bazi jer ga koriste odigrani mecevi.
     const { count } = await this.baza.bot.updateMany({
       where: { id, korisnikId: ja.id, obrisan: false },

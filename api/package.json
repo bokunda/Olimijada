@@ -10,7 +10,8 @@
     "dev": "nest start --watch",
     "baza": "prisma migrate deploy",
     "test": "vitest run",
-    "test:tok": "node test/tok.mjs"
+    "test:tok": "node test/tok.mjs",
+    "admin": "node dist/postavi-admina.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",

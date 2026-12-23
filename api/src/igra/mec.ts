@@ -1,7 +1,7 @@
-import { ishod, jeDozvoljen, naPotezu, odigraj, PRAZNA_TABLA, type Tabla, type Znak } from './xox.js';
+import { type Igra, ishod, naPotezu, odigraj, praznaTabla, type Tabla, type Znak } from './igra.js';
 
 export interface Igrac {
-  /** Vraca polje 0-8. Baca GreskaBota kada bot ne odgovori ispravno. */
+  /** Vraca potez. Baca GreskaBota kada bot ne odgovori ispravno. */
   potez(tabla: Tabla, ja: Znak): Promise<number>;
 }
 
@@ -20,32 +20,33 @@ export interface Rezultat {
   potezi: OdigranPotez[];
 }
 
-export async function odigrajMec(igraci: Record<Znak, Igrac>): Promise<Rezultat> {
-  let tabla = PRAZNA_TABLA;
+export async function odigrajMec(igra: Igra, igraci: Record<Znak, Igrac>): Promise<Rezultat> {
+  let tabla = praznaTabla(igra);
   const potezi: OdigranPotez[] = [];
 
-  while (ishod(tabla) === null) {
+  while (ishod(igra, tabla) === null) {
     const znak = naPotezu(tabla);
-    const protivnik: Znak = znak === 'X' ? 'O' : 'X';
+    const porazZbog = (razlog: string): Rezultat => ({
+      pobednik: znak === 'X' ? 'O' : 'X',
+      razlog: `${znak}: ${razlog}`,
+      potezi,
+    });
     const pocetak = performance.now();
-    let polje: number;
+    let potez: number;
     try {
-      polje = await igraci[znak].potez(tabla, znak);
+      potez = await igraci[znak].potez(tabla, znak);
     } catch (greska) {
-      if (greska instanceof GreskaBota) {
-        return { pobednik: protivnik, razlog: `${znak}: ${greska.message}`, potezi };
-      }
+      if (greska instanceof GreskaBota) return porazZbog(greska.message);
       throw greska;
     }
-    if (!jeDozvoljen(tabla, polje)) {
-      return { pobednik: protivnik, razlog: `${znak}: nedozvoljen potez (${polje})`, potezi };
-    }
-    tabla = odigraj(tabla, polje);
-    potezi.push({ znak, polje, ms: Math.round(performance.now() - pocetak) });
+    const odigran = odigraj(igra, tabla, potez);
+    if (!odigran) return porazZbog(`nedozvoljen potez (${potez})`);
+    tabla = odigran.tabla;
+    potezi.push({ znak, polje: odigran.polje, ms: Math.round(performance.now() - pocetak) });
   }
 
-  const kraj = ishod(tabla);
+  const kraj = ishod(igra, tabla);
   return kraj === 'NERESENO'
     ? { pobednik: null, razlog: 'Nerešeno', potezi }
-    : { pobednik: kraj, razlog: 'Tri u nizu', potezi };
+    : { pobednik: kraj, razlog: `${igra.linije[0].length === 3 ? 'Tri' : 'Četiri'} u nizu`, potezi };
 }

@@ -65,3 +65,38 @@ pre { overflow: auto; max-height: 260px; padding: 12px; background: #f1f5fd; fon
   .mec { grid-template-columns: 1fr 1fr; }
   .mec button { grid-column: 1 / -1; }
 }
+
+.vrh { flex-wrap: wrap; gap: 4px 20px; }
+.vrh nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.vrh nav a { display: flex; align-items: center; min-height: 44px; border-bottom: 3px solid transparent; color: #fff; text-decoration: none; }
+.vrh nav a:hover, .vrh nav .ovde { border-color: #f0a800; }
+.izbor { display: flex; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--linija); }
+.izbor a { padding: 9px 0; margin-bottom: -1px; border-bottom: 3px solid transparent; text-decoration: none; }
+.izbor a[aria-current] { border-color: var(--plava); color: inherit; font-weight: 600; }
+
+.klizi { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--linija); text-align: left; }
+th { color: var(--tiho); font-size: 14px; font-weight: 600; }
+.broj { text-align: right; font-variant-numeric: tabular-nums; }
+.moj { background: #e6edfb; }
+
+.turniri li { border-bottom: 1px solid var(--linija); }
+.turniri a { display: grid; gap: 2px 16px; padding: 14px 0; color: inherit; text-decoration: none; }
+.turniri a:hover b { text-decoration: underline; }
+.prijava { max-width: 420px; }
+
+.kostur { display: flex; gap: 32px; }
+.kostur section { display: flex; flex: 1 0 200px; flex-direction: column; }
+.parovi { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: 20px; }
+.par > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 2px solid var(--linija); color: var(--tiho); }
+.par .prosao { border-color: var(--plava); color: inherit; font-weight: 700; }
+.par small { display: flex; gap: 16px; min-height: 32px; align-items: center; }
+
+@media (min-width: 760px) {
+  .turniri a { grid-template-columns: 1fr auto; }
+  .turniri .ishod { grid-area: 1 / 2 / 3; align-self: center; }
+}
+@media (max-width: 759px) {
+  .vrh nav { flex-basis: 100%; justify-content: space-between; order: 1; }
+}

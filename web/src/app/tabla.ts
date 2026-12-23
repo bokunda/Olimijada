@@ -1,24 +1,26 @@
 import { Component, computed, input } from '@angular/core';
-import type { Znak } from './api';
+import type { Igra, Znak } from './api';
 
-const LINIJE = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-const NAZIV = { X: 'X', O: 'O' } as const;
+const OBLIK = {
+  XOX: { kolona: 3, redova: 3, niz: 3 },
+  CETIRI_U_NIZU: { kolona: 7, redova: 6, niz: 4 },
+} as const;
+const POLJE = 100;
+const IVICA = 10;
 
 /** Tabla na papiru sa kockicama, nacrtana hemijskom. */
 @Component({
   selector: 'app-tabla',
   template: `
-    <svg viewBox="0 0 320 320" role="img" [attr.aria-label]="opis()">
+    <svg [attr.viewBox]="'0 0 ' + sirina() + ' ' + visina()" role="img" [attr.aria-label]="opis()">
       <defs>
         <pattern id="kockice" width="20" height="20" patternUnits="userSpaceOnUse">
           <path d="M20 0H0V20" fill="none" stroke="#bcd3f2" stroke-width="1" />
         </pattern>
       </defs>
-      <rect width="320" height="320" fill="#fdfefe" />
-      <rect width="320" height="320" fill="url(#kockice)" />
-      <g fill="none" stroke="#2b3345" stroke-width="3.5" stroke-linecap="round">
-        <path d="M110 22Q113 150 109 298M211 24Q207 170 210 300M22 110Q160 106 299 111M21 209Q150 213 300 208" />
-      </g>
+      <rect width="100%" height="100%" fill="#fdfefe" />
+      <rect width="100%" height="100%" fill="url(#kockice)" />
+      <path [attr.d]="mreza()" fill="none" stroke="#2b3345" stroke-width="3.5" stroke-linecap="round" />
       @for (znak of polja(); track $index) {
         @if (znak) {
           <g [attr.transform]="mesto($index)" class="znak" [class.x]="znak === 'X'">
@@ -45,26 +47,58 @@ const NAZIV = { X: 'X', O: 'O' } as const;
   `,
 })
 export class Tabla {
+  readonly igra = input<Igra>('XOX');
   readonly potezi = input.required<{ znak: Znak; polje: number }[]>();
 
+  private readonly oblik = computed(() => OBLIK[this.igra()]);
+  protected readonly sirina = computed(() => this.oblik().kolona * POLJE + 2 * IVICA);
+  protected readonly visina = computed(() => this.oblik().redova * POLJE + 2 * IVICA);
+
   protected readonly polja = computed(() => {
-    const polja = Array<Znak | null>(9).fill(null);
+    const polja = Array<Znak | null>(this.oblik().kolona * this.oblik().redova).fill(null);
     for (const { znak, polje } of this.potezi()) polja[polje] = znak;
     return polja;
   });
 
-  protected readonly linija = computed(() => {
-    const p = this.polja();
-    const trojka = LINIJE.find(([a, b, c]) => p[a] && p[a] === p[b] && p[a] === p[c]);
-    if (!trojka) return null;
-    const [a, c] = [this.centar(trojka[0]), this.centar(trojka[2])];
-    const [dx, dy] = [Math.sign(c.x - a.x) * 38, Math.sign(c.y - a.y) * 38];
-    return { x1: a.x - dx, y1: a.y - dy, x2: c.x + dx, y2: c.y + dy };
+  /** Linije su blago krive, kao da su povučene rukom. */
+  protected readonly mreza = computed(() => {
+    const { kolona, redova } = this.oblik();
+    const [w, h] = [this.sirina(), this.visina()];
+    let d = '';
+    for (let i = 1; i < kolona; i++) {
+      const x = IVICA + i * POLJE;
+      const krivina = i % 2 ? 4 : -4;
+      d += `M${x} 22Q${x + krivina} ${h / 2} ${x - krivina / 4} ${h - 21}`;
+    }
+    for (let i = 1; i < redova; i++) {
+      const y = IVICA + i * POLJE;
+      const krivina = i % 2 ? -4 : 4;
+      d += `M22 ${y}Q${w / 2} ${y + krivina} ${w - 21} ${y - krivina / 4}`;
+    }
+    return d;
   });
 
-  protected readonly opis = computed(
-    () => 'Tabla: ' + this.polja().map((z, i) => `${i} ${z ? NAZIV[z] : 'prazno'}`).join(', '),
-  );
+  protected readonly linija = computed(() => {
+    const { kolona, redova, niz } = this.oblik();
+    const polja = this.polja();
+    for (let polje = 0; polje < polja.length; polje++) {
+      const [red, kol] = [Math.floor(polje / kolona), polje % kolona];
+      for (const [dr, dk] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const [krajRed, krajKol] = [red + dr * (niz - 1), kol + dk * (niz - 1)];
+        if (!polja[polje] || krajRed >= redova || krajKol < 0 || krajKol >= kolona) continue;
+        const korak = dr * kolona + dk;
+        if (!Array.from({ length: niz }, (_, i) => polja[polje + i * korak]).every((z) => z === polja[polje])) continue;
+        const [a, b] = [this.centar(polje), this.centar(polje + korak * (niz - 1))];
+        return { x1: a.x - dk * 38, y1: a.y - dr * 38, x2: b.x + dk * 38, y2: b.y + dr * 38 };
+      }
+    }
+    return null;
+  });
+
+  protected readonly opis = computed(() => {
+    const zauzeta = this.potezi().map((p) => `${p.znak} na polju ${p.polje}`);
+    return `Tabla: ${zauzeta.join(', ') || 'prazna'}`;
+  });
 
   protected mesto(polje: number) {
     const { x, y } = this.centar(polje);
@@ -72,6 +106,10 @@ export class Tabla {
   }
 
   private centar(polje: number) {
-    return { x: 60 + (polje % 3) * 100, y: 60 + Math.floor(polje / 3) * 100 };
+    const { kolona } = this.oblik();
+    return {
+      x: IVICA + POLJE / 2 + (polje % kolona) * POLJE,
+      y: IVICA + POLJE / 2 + Math.floor(polje / kolona) * POLJE,
+    };
   }
 }

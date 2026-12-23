@@ -7,7 +7,10 @@ import { Tabla } from './tabla';
   selector: 'app-mec',
   imports: [RouterLink, Tabla],
   template: `
-    <p><a routerLink="/">Nazad u arenu</a></p>
+    <p>
+      @if (mec()?.turnir; as t) { <a [routerLink]="['/turniri', t.id]">Nazad na turnir {{ t.naziv }}</a> }
+      @else { <a routerLink="/" [queryParams]="{ igra: mec()?.igra }">Nazad u arenu</a> }
+    </p>
     @if (greska()) { <p class="greska" role="alert">{{ greska() }}</p> }
     @if (mec(); as m) {
       <h1>{{ naslov() }}</h1>
@@ -15,7 +18,7 @@ import { Tabla } from './tabla';
 
       <div class="replay">
         <div>
-          <app-tabla [potezi]="prikazani()" />
+          <app-tabla [igra]="m.igra" [potezi]="prikazani()" />
           @if (m.potezi.length) {
             <div class="kontrole">
               <button (click)="idi(korak() - 1)" [disabled]="korak() === 0">Nazad</button>
@@ -29,8 +32,8 @@ import { Tabla } from './tabla';
 
         <div>
           <p class="igraci">
-            <span><b class="x">X</b> {{ m.botX.naziv }} <small>{{ m.botX.vlasnik }}</small></span>
-            <span><b class="o">O</b> {{ m.botO.naziv }} <small>{{ m.botO.vlasnik }}</small></span>
+            <span><b class="x">X</b> {{ m.botX.naziv }} <small>{{ m.botX.vlasnik }}{{ elo(1) }}</small></span>
+            <span><b class="o">O</b> {{ m.botO.naziv }} <small>{{ m.botO.vlasnik }}{{ elo(-1) }}</small></span>
           </p>
           @if (m.potezi.length) {
             <h2>Potezi</h2>
@@ -39,7 +42,7 @@ import { Tabla } from './tabla';
                 <li [class.sada]="korak() === $index + 1">
                   <button class="tekst" (click)="idi($index + 1)">
                     <b [class.x]="p.znak === 'X'" [class.o]="p.znak === 'O'">{{ p.znak }}</b>
-                    polje {{ p.polje }} <small>{{ p.ms }} ms</small>
+                    {{ m.igra === 'XOX' ? 'polje ' + p.polje : 'kolona ' + (p.polje % 7) }} <small>{{ p.ms }} ms</small>
                   </button>
                 </li>
               }
@@ -97,6 +100,14 @@ export class MecStrana implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.ugasena = true;
     clearTimeout(this.tajmer);
+  }
+
+  /** Promena rejtinga odaje ishod, pa se prikazuje tek na kraju replay-a. */
+  protected elo(smer: 1 | -1) {
+    const promena = this.mec()?.eloPromena;
+    if (promena == null || !this.naKraju()) return '';
+    const n = promena * smer;
+    return `, ELO ${n > 0 ? '+' : ''}${n}`;
   }
 
   protected idi(korak: number) {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { GreskaBota, type Igrac } from '../igra/mec.js';
-import type { Tabla, Znak } from '../igra/xox.js';
+import type { ImeIgre, Tabla, Znak } from '../igra/igra.js';
 
 const pokreni = promisify(execFile);
 const OZNAKA = 'olimijada.bot=1';
@@ -49,6 +49,7 @@ export class DockerBot implements Igrac {
   private probudi?: () => void;
 
   constructor(
+    private readonly igra: ImeIgre,
     private readonly jezik: JezikBota,
     private readonly kod: string,
   ) {}
@@ -90,10 +91,10 @@ export class DockerBot implements Igrac {
 
   async potez(tabla: Tabla, ja: Znak): Promise<number> {
     if (this.izlaz) throw new GreskaBota('ispis pre nego što je bot došao na red');
-    this.proces!.stdin.write(JSON.stringify({ tabla, ja }) + '\n');
+    this.proces!.stdin.write(JSON.stringify({ igra: this.igra, tabla, ja }) + '\n');
     const red = await this.procitajRed(this.prviPotez ? PRVI_POTEZ_MS : POTEZ_MS);
     this.prviPotez = false;
-    if (!/^[0-8]$/.test(red)) throw new GreskaBota(`neispravan odgovor "${red.slice(0, 40)}"`);
+    if (!/^\d{1,2}$/.test(red)) throw new GreskaBota(`neispravan odgovor "${red.slice(0, 40)}"`);
     return Number(red);
   }
 

@@ -28,22 +28,36 @@ Potrebni su Node 24 i pokrenut Docker.
 
 Za registraciju treba `POZIVNICA` iz `api/.env`.
 
+Administrator pravi i pokreće turnire i blokira korisnike. Registruj nalog, pa iz `api/` pokreni `npm run admin -- korisnicko_ime`.
+
+## Turniri i rejting
+
+- **Liga:** svako sa svakim dvaput, uz zamenu strana. Pobeda nosi 3 boda, nerešeno 1. Kod istih bodova odlučuju pobede, pa bolji rejting na početku turnira.
+- **Kup:** svaki par igra dva meča uz zamenu strana. Kod izjednačenja prolazi bot sa boljim rejtingom na početku turnira, a najbolji dobijaju slobodan prolaz ako broj botova nije stepen dvojke.
+- Na turniru može biti od 2 do 16 botova, po jedan od svakog korisnika. Administrator može da doda i ugrađene botove.
+- **ELO** počinje od 1000 (K = 32). Mečevi između botova istog vlasnika se ne računaju.
+
 ## Kako bot igra
 
-Za svaki potez bot dobija jedan red na standardni ulaz i ispisuje broj polja od 0 do 8:
+Za svaki potez bot dobija jedan red na standardni ulaz i ispisuje jedan broj:
 
 ```
-{"tabla": ["X", null, "O", null, null, null, null, null, null], "ja": "X"}
+{"igra": "XOX", "tabla": ["X", null, "O", null, null, null, null, null, null], "ja": "X"}
 ```
 
-Primeri su u [`api/primeri`](api/primeri). Greška, nedozvoljen potez ili isteklo vreme znače poraz.
+| Igra | `tabla` | Potez |
+|---|---|---|
+| `XOX` | 9 polja | polje od 0 do 8 |
+| `CETIRI_U_NIZU` | 42 polja, 6 redova po 7 | kolona od 0 do 6 |
+
+Polja idu s leva na desno, odozgo nadole. Primeri su u [`api/primeri`](api/primeri). Greška, nedozvoljen potez ili isteklo vreme znače poraz.
 
 Svaki bot radi u svom kontejneru: bez mreže, bez upisa na disk, bez root prava, sa 96 MB memorije i pola procesora. Kontejner ipak deli kernel sa domaćinom, zato pozivnicu daj samo ljudima kojima veruješ.
 
 ## Testovi
 
-- `npm --prefix api test`: pravila igre, lozinke i zlonamerni botovi (traži Docker)
-- `npm --prefix api run test:tok`: ceo tok kroz pokrenut API; pravi test naloge u lokalnoj bazi
+- `npm --prefix api test`: pravila igara, raspored turnira, ELO, lozinke i zlonamerni botovi (traži Docker)
+- `npm --prefix api run test:tok`: ceo tok kroz pokrenut API; pravi test naloge u lokalnoj bazi, a jedan od njih postaje administrator
 
 ---
 

@@ -1,14 +1,19 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { GreskaBota, odigrajMec } from '../igra/mec.js';
-import { PRAZNA_TABLA } from '../igra/xox.js';
+import { IGRE, type ImeIgre, praznaTabla } from '../igra/igra.js';
 import { DockerBot, type JezikBota, proveriDocker } from './docker-bot.js';
 
 // Integracioni testovi: traze pokrenut Docker i slike node:24-alpine i python:3.13-alpine.
 const primer = (ime: string) => readFileSync(`primeri/${ime}`, 'utf8');
 
-async function saBotom<T>(jezik: JezikBota, kod: string, radnja: (bot: DockerBot) => Promise<T>): Promise<T> {
-  const bot = new DockerBot(jezik, kod);
+async function saBotom<T>(
+  igra: ImeIgre,
+  jezik: JezikBota,
+  kod: string,
+  radnja: (bot: DockerBot) => Promise<T>,
+): Promise<T> {
+  const bot = new DockerBot(igra, jezik, kod);
   try {
     await bot.pokreni();
     return await radnja(bot);
@@ -18,7 +23,7 @@ async function saBotom<T>(jezik: JezikBota, kod: string, radnja: (bot: DockerBot
 }
 
 const prviPotez = (jezik: JezikBota, kod: string) =>
-  saBotom(jezik, kod, (bot) => bot.potez(PRAZNA_TABLA, 'X'));
+  saBotom('XOX', jezik, kod, (bot) => bot.potez(praznaTabla(IGRE.XOX), 'X'));
 
 /** Bot izvrsi radnju i javi 1 ako je uspela, a 0 ako je blokirana. */
 const pokusaj = (radnja: string) => `
@@ -39,12 +44,15 @@ describe('DockerBot', { timeout: 40000, concurrent: true }, () => {
     expect(ostali.trim()).toBe('');
   });
 
-  it('igra ceo mec izmedju JS i Python bota', async ({ expect }) => {
-    const r = await saBotom('JS', primer('nasumicni.js'), (x) =>
-      saBotom('PYTHON', primer('pazljivi.py'), (o) => odigrajMec({ X: x, O: o })),
+  it.each<[ImeIgre, string, string, number]>([
+    ['XOX', 'nasumicni.js', 'pazljivi.py', 5],
+    ['CETIRI_U_NIZU', 'cetiri_nasumicni.js', 'cetiri_pazljivi.py', 7],
+  ])('%s: ceo mec izmedju JS i Python bota', async (igra, js, py, najmanje) => {
+    const r = await saBotom(igra, 'JS', primer(js), (x) =>
+      saBotom(igra, 'PYTHON', primer(py), (o) => odigrajMec(IGRE[igra], { X: x, O: o })),
     );
-    expect(['Tri u nizu', 'Nerešeno']).toContain(r.razlog);
-    expect(r.potezi.length).toBeGreaterThanOrEqual(5);
+    expect(['Tri u nizu', 'Četiri u nizu', 'Nerešeno']).toContain(r.razlog);
+    expect(r.potezi.length).toBeGreaterThanOrEqual(najmanje);
   });
 
   it.each<[string, JezikBota, string, string]>([

@@ -3,8 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { BazaService } from './baza.service.js';
 
 const PRIMERI = [
-  { naziv: 'Nasumični', jezik: 'JS', fajl: 'primeri/nasumicni.js' },
-  { naziv: 'Pažljivi', jezik: 'PYTHON', fajl: 'primeri/pazljivi.py' },
+  { igra: 'XOX', naziv: 'Nasumični', jezik: 'JS', fajl: 'primeri/nasumicni.js' },
+  { igra: 'XOX', naziv: 'Pažljivi', jezik: 'PYTHON', fajl: 'primeri/pazljivi.py' },
+  { igra: 'CETIRI_U_NIZU', naziv: 'Nasumični', jezik: 'JS', fajl: 'primeri/cetiri_nasumicni.js' },
+  { igra: 'CETIRI_U_NIZU', naziv: 'Pažljivi', jezik: 'PYTHON', fajl: 'primeri/cetiri_pazljivi.py' },
 ] as const;
 
 /** Dodaje ugradjene protivnike. Nalog "olimijada" nema lozinku, pa prijava nije moguca. */
@@ -18,9 +20,9 @@ export class PrimeriService implements OnModuleInit {
       create: { username: 'olimijada' },
       update: {},
     });
-    for (const { naziv, jezik, fajl } of PRIMERI) {
-      if (await this.baza.bot.findFirst({ where: { korisnikId, naziv } })) continue;
-      await this.baza.bot.create({ data: { naziv, jezik, korisnikId, kod: await readFile(fajl, 'utf8') } });
+    for (const { igra, naziv, jezik, fajl } of PRIMERI) {
+      if (await this.baza.bot.findFirst({ where: { korisnikId, igra, naziv } })) continue;
+      await this.baza.bot.create({ data: { igra, naziv, jezik, korisnikId, kod: await readFile(fajl, 'utf8') } });
     }
   }
 }
