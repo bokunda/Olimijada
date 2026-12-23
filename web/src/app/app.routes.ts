@@ -49,6 +49,8 @@ export const routes: Routes = [
     children: [
       { matcher: matches, component: MatchesPage },
       { path: 'account', component: AccountPage },
+      { path: 'games/:game/new', loadComponent: async () => (await import('./pages/editor')).EditorPage },
+      { path: 'bots/:id/edit', loadComponent: async () => (await import('./pages/editor')).EditorPage },
       { path: 'bots/:id', component: BotPage },
       { path: 'series/:id', component: SeriesPage },
       { path: 'tournaments', component: TournamentsPage },

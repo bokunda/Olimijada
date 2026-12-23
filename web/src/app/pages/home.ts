@@ -1,13 +1,14 @@
 import { Component, computed, inject, type OnDestroy, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, type Bot, GAME_IMAGES, type MatchSummary, type Stats } from '../api';
+import { Countdown } from '../components/countdown';
 import { MatchList } from '../components/match-list';
 import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, MatchList, Notice],
+  imports: [RouterLink, Countdown, MatchList, Notice],
   template: `
     <div class="page">
       @let slide = slides()[index() % slides().length];
@@ -80,7 +81,9 @@ import { I18n } from '../i18n/i18n';
           @for (tournament of stats()?.activeTournaments; track tournament.id) {
             <a class="home-tournament" [routerLink]="['/tournaments', tournament.id]">
               <img [src]="images[tournament.game]" alt="" />
-              <span><b>{{ tournament.name }}</b>{{ t().games[tournament.game] }}, {{ t().tournament.formats[tournament.format] }}<small>{{ t().tournament.status[tournament.status] }}</small></span>
+              <span><b>{{ tournament.name }}</b>{{ t().games[tournament.game] }}, {{ t().tournament.formats[tournament.format] }}<small>{{ t().tournament.status[tournament.status] }}</small>
+                @if (tournament.status === 'REGISTRATION' && tournament.startsAt) { <small><app-countdown [to]="tournament.startsAt" /></small> }
+              </span>
             </a>
           } @empty { @if (stats()) { <p>{{ t().home.noActive }}</p> } }
         </section>

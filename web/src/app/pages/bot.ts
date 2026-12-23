@@ -29,6 +29,7 @@ import { I18n } from '../i18n/i18n';
           <div class="elo"><b>{{ b.elo }}</b><small>ELO</small></div>
           @if (b.mine && !b.deleted) {
             <div class="actions">
+              <a class="button" [routerLink]="['/bots', b.id, 'edit']">{{ t().editor.editCode }}</a>
               <label class="button file-button">
                 <input type="file" accept=".js,.py" (change)="upload($any($event.target))" />{{ t().bot.upload }}
               </label>

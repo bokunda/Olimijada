@@ -22,11 +22,10 @@ export class FaqPage {
   protected readonly t = inject(I18n).t;
   /** Code that goes with the first two questions. */
   protected readonly examples = [
-    '{"game": "TIC_TAC_TOE", "board": ["X", null, "O", null, null, null, null, null, null], "you": "X"}',
+    '{"game": "TIC_TAC_TOE", "board": ["X", null, "O", null, null, null, null, null, null], "you": "X", "moves": [1, 3, 4, 5, 6, 7, 8]}',
     `import json, sys
 
 for line in sys.stdin:
-    board = json.loads(line)["board"]
-    print(board.index(None), flush=True)`,
+    print(json.loads(line)["moves"][0], flush=True)`,
   ];
 }

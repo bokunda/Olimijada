@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { emptyBoard, type GameName, GAMES } from '../game/game.js';
+import { type GameName, GAMES } from '../game/game.js';
 import { BotError, playMatch } from '../game/match.js';
 import { type BotLanguage, checkDocker, DockerBot } from './docker-bot.js';
 
@@ -23,7 +23,7 @@ async function withBot<T>(
 }
 
 const firstMove = (language: BotLanguage, code: string) =>
-  withBot('TIC_TAC_TOE', language, code, (bot) => bot.move(emptyBoard(GAMES.TIC_TAC_TOE), 'X'));
+  withBot('TIC_TAC_TOE', language, code, (bot) => bot.move(GAMES.TIC_TAC_TOE.start, 'X', [0]));
 
 /** The bot tries something and reports 1 if it worked, 0 if it was blocked. */
 const attempt = (action: string) => `
@@ -48,11 +48,12 @@ describe('DockerBot', { timeout: 40000, concurrent: true }, () => {
   it.each<[GameName, string, string, number]>([
     ['TIC_TAC_TOE', 'tic_tac_toe_random.js', 'tic_tac_toe_careful.py', 5],
     ['CONNECT_FOUR', 'connect_four_random.js', 'connect_four_careful.py', 7],
+    ['REVERSI', 'reversi_random.js', 'reversi_careful.py', 9],
   ])('%s: a whole match between a JS and a Python bot', async (game, js, py, atLeast) => {
     const r = await withBot(game, 'JS', example(js), (x) =>
       withBot(game, 'PYTHON', example(py), (o) => playMatch(GAMES[game], { X: x, O: o })),
     );
-    expect(['LINE', 'DRAW']).toContain(r.reason);
+    expect(['LINE', 'MORE_DISCS', 'DRAW']).toContain(r.reason);
     expect(r.moves.length).toBeGreaterThanOrEqual(atLeast);
   });
 
@@ -81,6 +82,11 @@ describe('DockerBot', { timeout: 40000, concurrent: true }, () => {
 
   it('control: an allowed action reports 1', async () => {
     expect(await firstMove('PYTHON', attempt('subprocess.run(["true"], check=True)'))).toBe(1);
+  });
+
+  it('can be stopped before its container exists', async () => {
+    // The check after all tests finds the container if it stays.
+    await withBot('REVERSI', 'JS', 'for(;;);', async () => {});
   });
 
   it("cannot see the server's secrets", async () => {

@@ -27,6 +27,7 @@ model User {
 enum Game {
   TIC_TAC_TOE
   CONNECT_FOUR
+  REVERSI
 }
 
 enum Language {
@@ -107,6 +108,8 @@ model Tournament {
   game      Game
   format    TournamentFormat
   status    TournamentStatus  @default(REGISTRATION)
+  /// Starts by itself at this time. Null if an administrator starts it.
+  startsAt  DateTime?
   /// The winning bot
   winnerId  Int?
   createdAt DateTime          @default(now())
@@ -139,6 +142,7 @@ enum MatchStatus {
 
 enum EndReason {
   LINE
+  MORE_DISCS
   DRAW
   ILLEGAL_MOVE
   TIMEOUT

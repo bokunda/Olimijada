@@ -16,6 +16,10 @@ export class I18n {
   readonly t = computed(() => DICTIONARIES[this.language()]);
   readonly date = computed(() => new Intl.DateTimeFormat(LOCALES[this.language()], { dateStyle: 'medium' }));
 
+  readonly dateTime = computed(
+    () => new Intl.DateTimeFormat(LOCALES[this.language()], { dateStyle: 'medium', timeStyle: 'short' }),
+  );
+
   private readonly relative = computed(
     () => new Intl.RelativeTimeFormat(LOCALES[this.language()], { numeric: 'auto' }),
   );

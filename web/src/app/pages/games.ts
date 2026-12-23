@@ -1,7 +1,7 @@
 import { Component, computed, effect, type ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Api, type Bot, errorKey, type ErrorKey, gameFromSlug } from '../api';
+import { Api, type Bot, errorKey, type ErrorKey, GAME_SLUGS, gameFromSlug } from '../api';
 import { type BotFile, readBotFile } from '../bot-file';
 import { GameTabs } from '../components/game-tabs';
 import { I18n } from '../i18n/i18n';
@@ -33,6 +33,8 @@ import { I18n } from '../i18n/i18n';
         <section class="card">
           <h2><span class="step">2</span>{{ t().game.addBot }}</h2>
           @if (api.user()) {
+            <p class="centered"><a class="button accent" [routerLink]="['/games', slugs[game()], 'new']">{{ t().editor.open }}</a></p>
+            <p class="centered"><small>{{ t().editor.orUpload }}</small></p>
             <label class="upload">
               <input #file type="file" accept=".js,.py" (change)="choose()" />
               <b>{{ t().game.chooseFile }}</b><span class="icon" aria-hidden="true">cloud_upload</span>
@@ -114,6 +116,7 @@ export class GamesPage {
   protected readonly api = inject(Api);
   protected readonly router = inject(Router);
   protected readonly t = inject(I18n).t;
+  protected readonly slugs = GAME_SLUGS;
   private readonly file = viewChild<ElementRef<HTMLInputElement>>('file');
 
   private readonly allBots = signal<Bot[]>([]);

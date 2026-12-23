@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 import { Api } from './api';
 import { Avatar } from './components/avatar';
 import { I18n, type Language } from './i18n/i18n';
+import { Theme } from './theme';
 
 const isWide = () => matchMedia('(min-width: 900px)').matches;
 
@@ -17,6 +18,9 @@ const isWide = () => matchMedia('(min-width: 900px)').matches;
         <span class="icon">menu</span>
       </button>
       <a class="logo" [routerLink]="inAdmin() ? '/admin' : '/'">Ol<b>IMI</b>jada@if (inAdmin()) {<span class="admin-tag">admin</span>}</a>
+      <button class="theme-button" (click)="theme.toggle()" [attr.aria-label]="t().nav.dark" [attr.aria-pressed]="theme.name() === 'dark'">
+        <span class="icon">{{ theme.name() === 'dark' ? 'light_mode' : 'dark_mode' }}</span>
+      </button>
       <select class="language" [attr.aria-label]="t().nav.language" (change)="setLanguage($any($event.target).value)">
         <option value="en" [selected]="i18n.language() === 'en'">ENG</option>
         <option value="sr" [selected]="i18n.language() === 'sr'">SRB</option>
@@ -46,6 +50,7 @@ const isWide = () => matchMedia('(min-width: 900px)').matches;
 export class App {
   protected readonly api = inject(Api);
   protected readonly i18n = inject(I18n);
+  protected readonly theme = inject(Theme);
   private readonly router = inject(Router);
   protected readonly t = this.i18n.t;
   protected readonly open = signal(isWide());

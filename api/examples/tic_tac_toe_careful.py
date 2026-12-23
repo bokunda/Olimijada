@@ -1,5 +1,5 @@
 # Wins if it can, blocks if it must, otherwise takes the centre, then the corners.
-# Input, one line per move: {"game": "TIC_TAC_TOE", "board": ["X", null, ...], "you": "O"}
+# Input, one line per move: {"game": "TIC_TAC_TOE", "board": ["X", null, ...], "you": "O", "moves": [...]}
 # Output: a cell from 0 to 8. Use sys.stderr for your own messages.
 import json
 import sys

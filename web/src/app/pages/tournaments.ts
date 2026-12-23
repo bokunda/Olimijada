@@ -1,6 +1,7 @@
 import { Component, computed, inject, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, errorKey, type ErrorKey, GAME_IMAGES, type TournamentSummary } from '../api';
+import { Countdown } from '../components/countdown';
 import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
@@ -8,7 +9,7 @@ const isOpen = ({ status }: TournamentSummary) => status === 'REGISTRATION' || s
 
 @Component({
   selector: 'app-tournaments',
-  imports: [RouterLink, Notice],
+  imports: [RouterLink, Countdown, Notice],
   template: `
     <div class="page">
       <section class="card">
@@ -27,6 +28,7 @@ const isOpen = ({ status }: TournamentSummary) => status === 'REGISTRATION' || s
                 <h3>{{ t().games[tournament.game] }}</h3>
                 <p>{{ t().tournament.formats[tournament.format] }}. {{ t().tournament.entries }}: <b>{{ tournament.entryCount }}</b></p>
                 <p>{{ t().tournament.status[tournament.status] }}. {{ t().tournament.created }}: <b>{{ date(tournament.createdAt) }}</b></p>
+                @if (tournament.status === 'REGISTRATION' && tournament.startsAt) { <p><app-countdown [to]="tournament.startsAt" /></p> }
                 <a class="button accent" [routerLink]="['/tournaments', tournament.id]"
                   [attr.aria-label]="t().tournament.open + ' ' + tournament.name">{{ t().tournament.open }}</a>
               </li>

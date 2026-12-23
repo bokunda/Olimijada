@@ -1,5 +1,5 @@
 # Wins if it can, blocks if it must, otherwise plays as close to the centre as possible.
-# Input, one line per move: {"game": "CONNECT_FOUR", "board": [42 cells], "you": "O"}
+# Input, one line per move: {"game": "CONNECT_FOUR", "board": [42 cells], "you": "O", "moves": [...]}
 # Cells go left to right, top to bottom. Output: a column from 0 to 6.
 import json
 import sys

@@ -14,8 +14,10 @@ import { MatchRunnerService } from './matches/match-runner.service.js';
 import { MatchesController } from './matches/matches.controller.js';
 import { SeriesController } from './series/series.controller.js';
 import { StatsController } from './stats/stats.controller.js';
+import { TournamentClockService } from './tournaments/tournament-clock.service.js';
 import { TournamentsController } from './tournaments/tournaments.controller.js';
 import { TournamentsService } from './tournaments/tournaments.service.js';
+import { TrialsController } from './trials/trials.controller.js';
 
 @Module({
   imports: [
@@ -24,10 +26,10 @@ import { TournamentsService } from './tournaments/tournaments.service.js';
   ],
   controllers: [
     AuthController, BotsController, MatchesController, TournamentsController, LeaderboardController, StatsController,
-    AdminController, ExamplesController, SeriesController,
+    AdminController, ExamplesController, SeriesController, TrialsController,
   ],
   providers: [
-    DbService, ExamplesService, TournamentsService, MatchRunnerService,
+    DbService, ExamplesService, TournamentsService, MatchRunnerService, TournamentClockService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

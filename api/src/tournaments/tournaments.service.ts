@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '../db/db.service.js';
+import { ApiError } from '../api-error.js';
+import { DbService, latestVersion } from '../db/db.service.js';
 import type { Mark } from '../game/game.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { cupRounds, leaguePairings, type Pairing, type ScheduledMatch, standings, tiePairings } from './schedule.js';
@@ -34,6 +35,35 @@ export class TournamentsService {
       await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${id} FOR UPDATE`;
       return action(tx);
     });
+  }
+
+  /** Closes registration, ranks the bots, fixes their versions and adds the first matches. */
+  async start(id: number, { cancelIfTooFew = false } = {}): Promise<void> {
+    await this.locked(id, async (tx) => {
+      const { count } = await tx.tournament.updateMany({
+        where: { id, status: 'REGISTRATION' },
+        data: { status: 'RUNNING' },
+      });
+      if (!count) throw new ApiError('REGISTRATION_CLOSED');
+      await tx.tournamentEntry.deleteMany({ where: { tournamentId: id, bot: { owner: { isBanned: true } } } });
+      const entries = await tx.tournamentEntry.findMany({
+        where: { tournamentId: id },
+        include: { bot: { select: { versions: latestVersion } } },
+        orderBy: [{ bot: { elo: 'desc' } }, { botId: 'asc' }],
+      });
+      if (entries.length < 2) {
+        if (!cancelIfTooFew) throw new ApiError('NOT_ENOUGH_BOTS');
+        await tx.tournament.update({ where: { id }, data: { status: 'CANCELLED' } });
+        return;
+      }
+      for (const [i, { botId, bot }] of entries.entries()) {
+        await tx.tournamentEntry.update({
+          where: { tournamentId_botId: { tournamentId: id, botId } },
+          data: { seed: i + 1, versionId: bot.versions[0].id },
+        });
+      }
+    });
+    await this.advance(id);
   }
 
   /** Adds the next matches or finishes the tournament. Safe to call repeatedly. */

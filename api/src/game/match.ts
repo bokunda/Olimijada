@@ -1,9 +1,9 @@
 import type { EndReason } from '../generated/prisma/enums.js';
-import { type Board, emptyBoard, type GameRules, type Mark, nextMark, outcome, play } from './game.js';
+import { type Board, type GameRules, type Mark, other, type Position, play, start } from './game.js';
 
 export interface Player {
-  /** Returns a move. Throws BotError when the bot does not answer properly. */
-  move(board: Board, you: Mark): Promise<number>;
+  /** Returns one of the legal moves. Throws BotError when the bot does not answer properly. */
+  move(board: Board, you: Mark, moves: number[]): Promise<number>;
 }
 
 /** The bot's own fault: it loses the match. Any other error is a platform failure. */
@@ -30,26 +30,26 @@ export interface MatchResult {
 }
 
 export async function playMatch(game: GameRules, players: Record<Mark, Player>): Promise<MatchResult> {
-  let board = emptyBoard(game);
+  let position: Position = start(game);
   const moves: PlayedMove[] = [];
 
-  while (outcome(game, board) === null) {
-    const mark = nextMark(board);
+  while (position.turn !== null) {
+    const mark = position.turn;
     const startedAt = performance.now();
     try {
-      const move = await players[mark].move(board, mark);
-      const played = play(game, board, move);
+      const move = await players[mark].move(position.board, mark, game.moves(position.board, mark));
+      const played = play(game, position, move);
       if (!played) throw new BotError('ILLEGAL_MOVE', String(move));
-      board = played.board;
+      position = played;
       moves.push({ mark, cell: played.cell, ms: Math.round(performance.now() - startedAt) });
     } catch (error) {
       if (!(error instanceof BotError)) throw error;
-      return { winner: mark === 'X' ? 'O' : 'X', reason: error.reason, reasonDetail: error.detail, moves };
+      return { winner: other(mark), reason: error.reason, reasonDetail: error.detail, moves };
     }
   }
 
-  const end = outcome(game, board);
+  const end = game.outcome(position.board);
   return end === 'DRAW'
     ? { winner: null, reason: 'DRAW', reasonDetail: null, moves }
-    : { winner: end, reason: 'LINE', reasonDetail: null, moves };
+    : { winner: end, reason: game.reason, reasonDetail: null, moves };
 }

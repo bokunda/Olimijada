@@ -15,7 +15,7 @@ import { Board } from './board';
         <h1>{{ title() }}</h1>
         <p class="subtitle" aria-live="polite">{{ subtitle() }}</p>
         <div class="versus">
-          <span><b class="x-mark">X</b> <a [routerLink]="['/bots', m.botX.id]">{{ m.botX.name }}</a> <small>{{ details(m.botX, m.versionX, 1) }}</small></span>
+          <span><b class="x-mark">X</b> @if (m.botX.id) { <a [routerLink]="['/bots', m.botX.id]">{{ m.botX.name }}</a> } @else { {{ m.botX.name }} } <small>{{ details(m.botX, m.versionX, 1) }}</small></span>
           <span><b class="o-mark">O</b> <a [routerLink]="['/bots', m.botO.id]">{{ m.botO.name }}</a> <small>{{ details(m.botO, m.versionO, -1) }}</small></span>
         </div>
         <div class="screen"><app-board [game]="m.game" [moves]="shown()" [animated]="animated()" /></div>
@@ -52,7 +52,7 @@ import { Board } from './board';
                 <li>
                   <button (click)="goTo($index + 1)" [attr.aria-current]="step() === $index + 1 ? 'step' : null">
                     <b [class.x]="move.mark === 'X'" [class.o]="move.mark === 'O'">{{ move.mark }}</b>
-                    {{ m.game === 'TIC_TAC_TOE' ? t().match.cell + ' ' + move.cell : t().match.column + ' ' + (move.cell % 7) }}
+                    {{ m.game === 'CONNECT_FOUR' ? t().match.column + ' ' + (move.cell % 7) : t().match.cell + ' ' + move.cell }}
                     <small>{{ move.ms }} ms</small>
                   </button>
                 </li>
@@ -96,7 +96,11 @@ export class MatchStage implements OnDestroy {
     const m = this.match();
     const t = this.t().match;
     if (isActive(m)) return t.playingHint;
-    if (m.status === 'FINISHED' && !this.atEnd()) return t.moveOf(this.step(), m.moves.length);
+    if (m.status === 'FINISHED' && !this.atEnd()) {
+      const [last, next] = m.moves.slice(this.step() - 1, this.step() + 1);
+      const skipped = this.step() > 0 && last.mark === next.mark ? ` ${t.skipped(last.mark === 'X' ? m.botO.name : m.botX.name)}` : '';
+      return t.moveOf(this.step(), m.moves.length) + skipped;
+    }
     if (!m.reason) return '';
     const reason = t.reasons[m.reason];
     const loser = m.winner === 'X' ? m.botO : m.botX;
@@ -123,8 +127,8 @@ export class MatchStage implements OnDestroy {
   }
 
   /** Under a bot's name: the owner, the version and, at the end, what the match did to the rating. */
-  protected details(bot: MatchBot, version: number, direction: 1 | -1) {
-    return `${bot.owner}, v${version}${this.rating(direction)}`;
+  protected details(bot: MatchBot, version: number | null, direction: 1 | -1) {
+    return `${bot.owner}${version ? `, v${version}` : ''}${this.rating(direction)}`;
   }
 
   private rating(direction: 1 | -1) {

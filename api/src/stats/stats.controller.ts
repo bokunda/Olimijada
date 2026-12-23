@@ -14,7 +14,7 @@ export class StatsController {
       this.db.bot.count({ where: { deleted: false, owner: { isBanned: false } } }),
       this.db.tournament.findMany({
         where: { status: { in: ['REGISTRATION', 'RUNNING'] } },
-        select: { id: true, name: true, game: true, format: true, status: true },
+        select: { id: true, name: true, game: true, format: true, status: true, startsAt: true },
         orderBy: { id: 'desc' },
         take: 2,
       }),

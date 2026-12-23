@@ -2,13 +2,14 @@ import { Component, computed, inject, input, type OnDestroy, type OnInit, signal
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, type Bot, type CupTie, errorKey, type ErrorKey, GAME_IMAGES, GAME_SLUGS, type Tournament } from '../api';
+import { Countdown } from '../components/countdown';
 import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
 /** Also used under /admin, where `manage` adds the administrator's controls. */
 @Component({
   selector: 'app-tournament',
-  imports: [FormsModule, RouterLink, Notice],
+  imports: [FormsModule, RouterLink, Countdown, Notice],
   template: `
     <div class="page">
       @if (error(); as key) {
@@ -31,6 +32,10 @@ import { I18n } from '../i18n/i18n';
             @if (it.status === 'RUNNING') { {{ t().tournament.progress(count('FINISHED'), it.matches.length) }} }
             @if (winner(); as bot) { <b>{{ t().tournament.winner(bot.name, bot.owner) }}</b> }
           </p>
+          @if (it.status === 'REGISTRATION' && it.startsAt) {
+            <p><app-countdown [to]="it.startsAt" /></p>
+            <p><small>{{ t().tournament.startHint }}</small></p>
+          }
           @if (manage()) {
             <div class="actions">
               @if (it.status === 'REGISTRATION') {
@@ -59,7 +64,7 @@ import { I18n } from '../i18n/i18n';
             <ul class="rows">
               @for (entry of it.entries; track entry.botId) {
                 <li>
-                  <span>{{ entry.name }} <small>{{ entry.owner }}, ELO {{ entry.elo }}</small></span>
+                  <span><a [routerLink]="['/bots', entry.botId]">{{ entry.name }}</a> <small>{{ entry.owner }}, ELO {{ entry.elo }}</small></span>
                   @if (entry.mine || manage()) {
                     <button class="text-button danger" (click)="withdraw(entry.botId)" [attr.aria-label]="t().tournament.withdraw + ' ' + entry.name">{{ t().tournament.withdraw }}</button>
                   }
@@ -241,7 +246,9 @@ export class TournamentPage implements OnInit, OnDestroy {
     if (this.destroyed) return;
     this.tournament.set(tournament);
     if (!this.eligible().some((bot) => bot.id === this.botId)) this.botId = this.eligible()[0]?.id;
-    if (tournament.status === 'RUNNING') this.scheduleRefresh();
+    if (tournament.status === 'RUNNING' || (tournament.status === 'REGISTRATION' && tournament.startsAt)) {
+      this.scheduleRefresh();
+    }
   }
 
   private scheduleRefresh() {

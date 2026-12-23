@@ -140,6 +140,21 @@ assert.equal(afterSeries.opponents[0].wins + afterSeries.opponents[0].draws + af
 assert.deepEqual((await b('GET', `/matches?bot=${seriesBot}`)).body, []);
 assert.equal((await b('DELETE', `/bots/${seriesBot}`)).status, 204);
 
+// Trials: code that is not saved plays an unrecorded match
+const trialOf = (k, code, opponentId) => k('POST', '/trials', { game: 'REVERSI', language: 'JS', code, opponentId });
+const reversiBots = (await a('GET', '/bots')).body.filter((bot) => bot.owner === 'olimijada' && bot.game === 'REVERSI');
+await fails(b('GET', '/trials'), 404, 'TRIAL_NOT_FOUND');
+await fails(trialOf(a, 'x', builtIn[0].id), 400, 'DIFFERENT_GAMES');
+const matchesBefore = await ids('');
+const random = readFileSync('examples/reversi_random.js', 'utf8');
+assert.equal((await trialOf(a, 'console.error("thinking");' + random, reversiBots[0].id)).status, 202);
+await fails(trialOf(a, random, reversiBots[0].id), 400, 'QUEUE_FULL');
+const trial = await until(a, '/trials', (t) => ['FINISHED', 'FAILED'].includes(t.status));
+assert.deepEqual([trial.status, trial.reason], ['FINISHED', 'MORE_DISCS']);
+assert.match(trial.logX, /thinking/);
+assert.equal(trial.logO, null);
+assert.deepEqual(await ids(''), matchesBefore);
+
 // Deleting
 await fails(b('DELETE', `/bots/${good}`), 404, 'BOT_NOT_FOUND');
 assert.equal((await a('DELETE', `/bots/${good}`)).status, 204);
@@ -201,6 +216,20 @@ assert.equal(await totalElo(), eloBefore); // what one gains, the other loses
 const ranking = (await a('GET', '/leaderboard?game=CONNECT_FOUR')).body;
 assert.deepEqual(ranking.map((bot) => bot.elo), ranking.map((bot) => bot.elo).sort((x, y) => y - x));
 assert.ok(ranking.some((bot) => bot.id === botA && bot.mine));
+
+// Tournaments with a start time start on their own, or are cancelled without enough bots
+const soon = () => new Date(Date.now() + 1500).toISOString();
+await fails(a('POST', '/tournaments', { ...newTournament, startsAt: new Date(0).toISOString() }), 400, 'START_IN_PAST');
+await fails(a('POST', '/tournaments', { ...newTournament, startsAt: 'x' }), 400, 'INVALID_REQUEST');
+const [scheduled, empty] = await Promise.all(
+  [1, 2].map(async () => (await a('POST', '/tournaments', { ...newTournament, startsAt: soon() })).body.id),
+);
+for (const bot of builtIn4) assert.equal((await enter(a, scheduled, bot.id)).status, 204);
+const over = (t) => ['FINISHED', 'CANCELLED'].includes(t.status);
+const [scheduledEnd, emptyEnd] = await Promise.all([
+  until(a, `/tournaments/${scheduled}`, over), until(a, `/tournaments/${empty}`, over),
+]);
+assert.deepEqual([scheduledEnd.status, emptyEnd.status], ['FINISHED', 'CANCELLED']);
 
 // Cancelling and blocking: a blocked user's session ends at once
 const cancelled = (await a('POST', '/tournaments', newTournament)).body.id;

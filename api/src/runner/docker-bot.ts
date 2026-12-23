@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { Board, GameName, Mark } from '../game/game.js';
 import { BotError, type Player } from '../game/match.js';
@@ -19,6 +20,7 @@ export type BotLanguage = keyof typeof LANGUAGES;
 
 const FIRST_MOVE_MS = 8000; // includes starting the container
 const MOVE_MS = 1000;
+const STOP_MS = 20_000;
 const MAX_OUTPUT = 1024;
 const MAX_LOG = 4000;
 
@@ -89,9 +91,9 @@ export class DockerBot implements Player {
     });
   }
 
-  async move(board: Board, you: Mark): Promise<number> {
+  async move(board: Board, you: Mark, moves: number[]): Promise<number> {
     if (this.output) throw new BotError('EARLY_OUTPUT');
-    this.process!.stdin.write(JSON.stringify({ game: this.game, board, you }) + '\n');
+    this.process!.stdin.write(JSON.stringify({ game: this.game, board, you, moves }) + '\n');
     const line = await this.readLine(this.firstMove ? FIRST_MOVE_MS : MOVE_MS);
     this.firstMove = false;
     if (!/^\d{1,2}$/.test(line)) throw new BotError('INVALID_OUTPUT', line.slice(0, 40));
@@ -100,9 +102,15 @@ export class DockerBot implements Player {
 
   async stop(): Promise<void> {
     if (this.process && this.exitCode === undefined && !this.failure) {
-      const closed = new Promise<void>((resolve) => this.process!.once('close', () => resolve()));
-      await run('docker', ['rm', '-f', this.container], { timeout: 15000 }).catch(() => {});
-      this.process.kill();
+      const closed = new Promise<true>((resolve) => this.process!.once('close', () => resolve(true)));
+      // Docker may still be creating the container, and then there is nothing to remove yet. Killing the
+      // command at that moment would leave the container running, so removing is repeated until it ends.
+      const deadline = performance.now() + STOP_MS;
+      while (performance.now() < deadline) {
+        await run('docker', ['rm', '-f', this.container], { timeout: 15000 }).catch(() => {});
+        if (await Promise.race([closed, sleep(200)])) break;
+      }
+      if (this.exitCode === undefined) this.process.kill();
       await closed;
     }
     if (this.folder) await rm(this.folder, { recursive: true, force: true });

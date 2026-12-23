@@ -1,8 +1,9 @@
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { DbService } from '../db/db.service.js';
-import { GAMES, type Mark } from '../game/game.js';
-import { type MatchResult, playMatch } from '../game/match.js';
-import { checkDocker, DockerBot, removeLeftovers } from '../runner/docker-bot.js';
+import type { Mark } from '../game/game.js';
+import type { MatchResult } from '../game/match.js';
+import { checkDocker, removeLeftovers } from '../runner/docker-bot.js';
+import { playBots } from '../runner/play-bots.js';
 import { eloChange } from '../tournaments/elo.js';
 import { TournamentsService } from '../tournaments/tournaments.service.js';
 
@@ -68,12 +69,9 @@ export class MatchRunnerService implements OnApplicationBootstrap {
 
   private async run(id: number) {
     const match = await this.db.match.findUniqueOrThrow({ where: { id }, include: { versionX: true, versionO: true } });
-    const x = new DockerBot(match.game, match.versionX.language, match.versionX.code);
-    const o = new DockerBot(match.game, match.versionO.language, match.versionO.code);
     try {
-      await Promise.all([x.start(), o.start()]);
-      const result = await playMatch(GAMES[match.game], { X: x, O: o });
-      await this.save(id, result, x.log, o.log);
+      const { result, logX, logO } = await playBots(match.game, match.versionX, match.versionO);
+      await this.save(id, result, logX, logO);
     } catch (error) {
       this.logger.error(`Match ${id} was not played`, error);
       const final = match.attempts + 1 >= MAX_ATTEMPTS;
@@ -86,8 +84,6 @@ export class MatchRunnerService implements OnApplicationBootstrap {
         },
       });
       return;
-    } finally {
-      await Promise.all([x.stop(), o.stop()]).catch((error) => this.logger.error('Stopping a bot', error));
     }
     if (match.tournamentId) {
       await this.tournaments.advance(match.tournamentId);
@@ -97,8 +93,6 @@ export class MatchRunnerService implements OnApplicationBootstrap {
 
   /** Saves the result and the ratings together, so a match can never be rated twice. */
   private async save(id: number, result: MatchResult, logX: string, logO: string) {
-    // Postgres text cannot hold a NUL character, but a bot can print one.
-    const clean = (text: string) => text.replaceAll('\0', '');
     const { winner, reason, reasonDetail, moves } = result;
     await this.db.$transaction(async (tx) => {
       const { botXId, botOId, seriesId } = await tx.match.findUniqueOrThrow({ where: { id } });
@@ -126,11 +120,11 @@ export class MatchRunnerService implements OnApplicationBootstrap {
           status: 'FINISHED',
           winner,
           reason,
-          reasonDetail: reasonDetail && clean(reasonDetail),
+          reasonDetail,
           moves: moves.map((move) => ({ ...move })),
           eloChange: change,
-          logX: clean(logX),
-          logO: clean(logO),
+          logX,
+          logO,
           finishedAt: new Date(),
         },
       });

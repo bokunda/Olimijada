@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
-import { IsEnum, IsInt, Length } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDate, IsEnum, IsInt, IsOptional, Length } from 'class-validator';
 import { ApiError } from '../api-error.js';
 import { AdminGuard, CurrentUser, type Session, SessionGuard } from '../auth/session.guard.js';
-import { DbService, latestVersion } from '../db/db.service.js';
+import { DbService } from '../db/db.service.js';
 import { Game, TournamentFormat } from '../generated/prisma/enums.js';
 import { MatchRunnerService } from '../matches/match-runner.service.js';
 import { cupRounds, standings } from './schedule.js';
@@ -19,6 +20,11 @@ class NewTournamentDto {
 
   @IsEnum(TournamentFormat)
   format: TournamentFormat;
+
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  startsAt?: Date;
 }
 
 class EntryDto {
@@ -42,8 +48,8 @@ export class TournamentsController {
       orderBy: { id: 'desc' },
       take: 50,
     });
-    return all.map(({ id, name, game, format, status, createdAt, _count }) => ({
-      id, name, game, format, status, createdAt, entryCount: _count.entries,
+    return all.map(({ id, name, game, format, status, startsAt, createdAt, _count }) => ({
+      id, name, game, format, status, startsAt, createdAt, entryCount: _count.entries,
     }));
   }
 
@@ -63,10 +69,10 @@ export class TournamentsController {
       },
     });
     if (!tournament) throw new ApiError('TOURNAMENT_NOT_FOUND');
-    const { name, game, format, status, winnerId, entries, matches } = tournament;
+    const { name, game, format, status, startsAt, winnerId, entries, matches } = tournament;
     const started = entries.length > 0 && entries.every((entry) => entry.seed !== null);
     return {
-      id, name, game, format, status, winnerId, matches,
+      id, name, game, format, status, startsAt, winnerId, matches,
       entries: entries.map(({ botId, seed, bot }) => ({
         botId, seed, name: bot.name, elo: bot.elo, owner: bot.owner.username, mine: bot.ownerId === me.id,
       })),
@@ -122,8 +128,9 @@ export class TournamentsController {
 
   @Post()
   @UseGuards(AdminGuard)
-  async create(@Body() { name, game, format }: NewTournamentDto) {
-    const { id } = await this.db.tournament.create({ data: { name, game, format } });
+  async create(@Body() { name, game, format, startsAt }: NewTournamentDto) {
+    if (startsAt && startsAt.getTime() <= Date.now()) throw new ApiError('START_IN_PAST');
+    const { id } = await this.db.tournament.create({ data: { name, game, format, startsAt } });
     return { id };
   }
 
@@ -131,27 +138,7 @@ export class TournamentsController {
   @HttpCode(204)
   @UseGuards(AdminGuard)
   async start(@Param('id', ParseIntPipe) id: number) {
-    await this.tournaments.locked(id, async (tx) => {
-      const { count } = await tx.tournament.updateMany({
-        where: { id, status: 'REGISTRATION' },
-        data: { status: 'RUNNING' },
-      });
-      if (!count) throw new ApiError('REGISTRATION_CLOSED');
-      await tx.tournamentEntry.deleteMany({ where: { tournamentId: id, bot: { owner: { isBanned: true } } } });
-      const entries = await tx.tournamentEntry.findMany({
-        where: { tournamentId: id },
-        include: { bot: { select: { versions: latestVersion } } },
-        orderBy: [{ bot: { elo: 'desc' } }, { botId: 'asc' }],
-      });
-      if (entries.length < 2) throw new ApiError('NOT_ENOUGH_BOTS');
-      for (const [i, { botId, bot }] of entries.entries()) {
-        await tx.tournamentEntry.update({
-          where: { tournamentId_botId: { tournamentId: id, botId } },
-          data: { seed: i + 1, versionId: bot.versions[0].id },
-        });
-      }
-    });
-    await this.tournaments.advance(id);
+    await this.tournaments.start(id);
     this.runner.wake();
   }
 

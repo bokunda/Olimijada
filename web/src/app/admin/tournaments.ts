@@ -29,8 +29,13 @@ import { I18n } from '../i18n/i18n';
               @for (f of formats; track f) { <option [value]="f">{{ t().tournament.formatHints[f] }}</option> }
             </select>
           </div>
+          <div>
+            <label for="startsAt">{{ t().admin.startsAt }}</label>
+            <input id="startsAt" name="startsAt" type="datetime-local" aria-describedby="startsAtHint" [(ngModel)]="startsAt" />
+          </div>
           <button class="button">{{ t().admin.create }}</button>
         </form>
+        <p id="startsAtHint"><small>{{ t().admin.startsAtHint }}</small></p>
       </section>
 
       @if (tournaments(); as all) {
@@ -70,6 +75,8 @@ export class AdminTournamentsPage implements OnInit {
   protected name = '';
   protected game: Game = 'TIC_TAC_TOE';
   protected format: TournamentFormat = 'LEAGUE';
+  /** Local time, as the field gives it. */
+  protected startsAt = '';
 
   async ngOnInit() {
     try {
@@ -81,7 +88,12 @@ export class AdminTournamentsPage implements OnInit {
 
   protected async create() {
     try {
-      const { id } = await this.api.createTournament({ name: this.name.trim(), game: this.game, format: this.format });
+      const { id } = await this.api.createTournament({
+        name: this.name.trim(),
+        game: this.game,
+        format: this.format,
+        ...(this.startsAt && { startsAt: new Date(this.startsAt).toISOString() }),
+      });
       await this.router.navigate(['/admin/tournaments', id]);
     } catch (error) {
       this.error.set(errorKey(error));

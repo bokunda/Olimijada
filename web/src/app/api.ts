@@ -5,14 +5,19 @@ import type { Dictionary } from './i18n/i18n';
 import { en } from './i18n/en';
 
 export type Mark = 'X' | 'O';
-export type Game = 'TIC_TAC_TOE' | 'CONNECT_FOUR';
+export type Game = 'TIC_TAC_TOE' | 'CONNECT_FOUR' | 'REVERSI';
 export type Language = 'JS' | 'PYTHON';
 
 /** How games appear in addresses: /games/tic-tac-toe */
-export const GAME_SLUGS: Record<Game, string> = { TIC_TAC_TOE: 'tic-tac-toe', CONNECT_FOUR: 'connect-four' };
+export const GAME_SLUGS: Record<Game, string> = {
+  TIC_TAC_TOE: 'tic-tac-toe',
+  CONNECT_FOUR: 'connect-four',
+  REVERSI: 'reversi',
+};
 export const GAME_IMAGES: Record<Game, string> = {
   TIC_TAC_TOE: '/images/games/tic-tac-toe.png',
   CONNECT_FOUR: '/images/games/connect-four.jpg',
+  REVERSI: '/images/games/reversi.png',
 };
 export const GAMES = Object.keys(GAME_SLUGS) as Game[];
 export const gameFromSlug = (slug?: string): Game => GAMES.find((game) => GAME_SLUGS[game] === slug) ?? 'TIC_TAC_TOE';
@@ -71,7 +76,8 @@ export interface Match extends MatchSummary {
   reasonDetail: string | null;
   eloChange: number | null;
   seriesId: number | null;
-  versionX: number;
+  /** Null for code that has not been saved. */
+  versionX: number | null;
   versionO: number;
   moves: { mark: Mark; cell: number; ms: number }[];
   logX: string | null;
@@ -110,6 +116,15 @@ export interface Series {
   matches: { id: number; status: MatchStatus; first: 'A' | 'B'; winner: 'A' | 'B' | null }[];
 }
 
+/** A match for code that is still being written. The result is there once it has finished. */
+export interface Trial extends Pick<Match, 'game' | 'status' | 'logX' | 'logO'> {
+  opponent: MatchBot & { version: number };
+  winner?: Match['winner'];
+  reason?: Match['reason'];
+  reasonDetail?: Match['reasonDetail'];
+  moves?: Match['moves'];
+}
+
 export type TournamentFormat = 'LEAGUE' | 'CUP';
 export type TournamentStatus = 'REGISTRATION' | 'RUNNING' | 'FINISHED' | 'CANCELLED';
 
@@ -119,6 +134,8 @@ interface TournamentBase {
   game: Game;
   format: TournamentFormat;
   status: TournamentStatus;
+  /** Null when an administrator starts it. */
+  startsAt: string | null;
 }
 
 export interface TournamentSummary extends TournamentBase {
@@ -239,6 +256,11 @@ export class Api {
     this.wait(this.http.post<{ id: number }>('/api/matches', { botX, botO }));
 
   series = (id: number) => this.wait(this.http.get<Series>(`/api/series/${id}`));
+  startTrial = (trial: { game: Game; language: Language; code: string; opponentId: number }) =>
+    this.wait(this.http.post('/api/trials', trial));
+  trial = () => this.wait(this.http.get<Trial>('/api/trials'));
+  example = (game: Game, language: Language) =>
+    this.wait(this.http.get(`/api/examples/${game}/${language}`, { responseType: 'text' }));
   playSeries = (botA: number, botB: number) =>
     this.wait(this.http.post<{ id: number }>('/api/series', { botA, botB }));
 
@@ -251,7 +273,7 @@ export class Api {
   withdraw = (id: number, botId: number) => this.wait(this.http.delete(`/api/tournaments/${id}/entries/${botId}`));
 
   // Administrators only
-  createTournament = (tournament: { name: string; game: Game; format: TournamentFormat }) =>
+  createTournament = (tournament: { name: string; game: Game; format: TournamentFormat; startsAt?: string }) =>
     this.wait(this.http.post<{ id: number }>('/api/tournaments', tournament));
   manageTournament = (id: number, action: 'start' | 'cancel' | 'retry') =>
     this.wait(this.http.post(`/api/tournaments/${id}/${action}`, {}));

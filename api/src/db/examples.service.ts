@@ -7,6 +7,8 @@ export const EXAMPLES = [
   { game: 'TIC_TAC_TOE', name: 'Careful', language: 'PYTHON', file: 'examples/tic_tac_toe_careful.py' },
   { game: 'CONNECT_FOUR', name: 'Random', language: 'JS', file: 'examples/connect_four_random.js' },
   { game: 'CONNECT_FOUR', name: 'Careful', language: 'PYTHON', file: 'examples/connect_four_careful.py' },
+  { game: 'REVERSI', name: 'Random', language: 'JS', file: 'examples/reversi_random.js' },
+  { game: 'REVERSI', name: 'Careful', language: 'PYTHON', file: 'examples/reversi_careful.py' },
 ] as const;
 
 /** Adds the built-in opponents. The "olimijada" account has no password, so nobody can sign in to it. */

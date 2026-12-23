@@ -54,8 +54,8 @@ const PLOT = { left: 44, right: 52, top: 14, bottom: 14 };
     .value { fill: var(--text); font-size: 14px; font-weight: 700; }
     .grid { stroke: var(--line); }
     .crosshair { stroke: var(--muted); }
-    .line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-    .dot { fill: var(--blue); stroke: var(--surface); stroke-width: 2; }
+    .line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
     .tip { position: absolute; top: 0; width: 130px; padding: 6px 8px; background: var(--surface); box-shadow: var(--raised); font-size: 13px; pointer-events: none; }
     summary { padding: 10px 0; color: var(--muted); cursor: pointer; }
     .table { max-height: 260px; overflow: auto; }
