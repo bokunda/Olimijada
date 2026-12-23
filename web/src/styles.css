@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light;
+  --mastilo: #17203a;
+  --plava: #1f47c4;
+  --crvena: #cf2430;
+  --linija: #c5d3ea;
+  --tiho: #55607a;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: #fff; color: var(--mastilo); font: 16px/1.55 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; }
+.vrh { display: flex; align-items: center; gap: 16px; padding: 10px max(4vw, 16px); background: #14265c; color: #fff; }
+.vrh .logo { margin-right: auto; color: #fff; font-size: 22px; font-weight: 700; text-decoration: none; }
+.vrh .tekst { color: #fff; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px max(4vw, 16px) 64px; }
+h1 { margin: 0 0 12px; font-size: clamp(30px, 4.5vw, 42px); line-height: 1.1; text-wrap: balance; }
+h2 { margin: 32px 0 12px; font-size: 20px; }
+section > h2:first-child { margin-top: 12px; }
+a { color: var(--plava); }
+small { color: var(--tiho); font-size: 14px; }
+.x { color: var(--plava); }
+.o { color: var(--crvena); }
+.greska { padding: 10px 14px; background: #fdecec; color: #8f1119; }
+
+label { display: block; margin: 14px 0 4px; font-weight: 600; }
+input, select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #8494b5; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+input[type='range'] { padding: 0; accent-color: var(--plava); }
+button { min-height: 44px; margin-top: 16px; padding: 8px 20px; border: 0; border-radius: 4px; background: var(--plava); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { background: #18389d; }
+button:disabled { background: #dfe5f0; color: #626d86; cursor: default; }
+button.tekst { margin: 0; padding: 8px; background: none; color: var(--plava); }
+button.tekst:hover { text-decoration: underline; }
+button.opasno { color: var(--crvena); }
+:focus-visible { outline: 3px solid #f0a800; outline-offset: 2px; }
+
+.uvod, .kolone, .replay { display: grid; gap: 32px clamp(32px, 6vw, 80px); align-items: start; }
+.uvod { align-items: center; }
+.uvod form > button { display: block; }
+.uvod form > button:not(.tekst) { width: 100%; }
+
+ul, ol { margin: 0; padding: 0; list-style: none; }
+.mec { display: grid; gap: 0 16px; }
+.mecevi li, .botovi li { border-bottom: 1px solid var(--linija); }
+.mecevi a { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; }
+.mecevi a:hover { background: #f1f5fd; }
+.mecevi .ime { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mecevi .pobednik { font-weight: 700; }
+.ishod { color: var(--tiho); }
+.botovi li { display: flex; align-items: center; justify-content: space-between; }
+details { margin-top: 24px; }
+summary { min-height: 44px; padding: 8px 0; color: var(--plava); font-weight: 600; cursor: pointer; }
+pre { overflow: auto; max-height: 260px; padding: 12px; background: #f1f5fd; font-size: 14px; }
+
+.replay app-tabla { display: block; max-width: 480px; }
+.razlog { margin: 0 0 24px; font-size: 18px; }
+.kontrole { display: flex; flex-wrap: wrap; gap: 8px; max-width: 480px; }
+.igraci { display: grid; gap: 6px; margin: 0; font-size: 18px; }
+.potezi li { border-bottom: 1px solid var(--linija); }
+.potezi button { width: 100%; color: inherit; font-weight: 400; text-align: left; }
+.potezi .sada { background: #e6edfb; }
+
+@media (min-width: 760px) {
+  .uvod { grid-template-columns: 1fr 1fr; min-height: calc(100vh - 170px); }
+  .kolone { grid-template-columns: 3fr 2fr; }
+  .replay { grid-template-columns: minmax(0, 480px) 1fr; }
+  .mec { grid-template-columns: 1fr 1fr; }
+  .mec button { grid-column: 1 / -1; }
+}

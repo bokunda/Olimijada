@@ -1,0 +1,67 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Korisnik {
+  id          Int      @id @default(autoincrement())
+  username    String   @unique
+  lozinkaHash String?
+  kreiran     DateTime @default(now())
+  botovi      Bot[]
+  mecevi      Mec[]
+}
+
+enum Jezik {
+  JS
+  PYTHON
+}
+
+model Bot {
+  id         Int      @id @default(autoincrement())
+  naziv      String
+  jezik      Jezik
+  kod        String
+  obrisan    Boolean  @default(false)
+  kreiran    DateTime @default(now())
+  korisnikId Int
+  korisnik   Korisnik @relation(fields: [korisnikId], references: [id])
+  meceviX    Mec[]    @relation("BotX")
+  meceviO    Mec[]    @relation("BotO")
+
+  @@index([korisnikId])
+}
+
+enum StatusMeca {
+  CEKA
+  U_TOKU
+  ZAVRSEN
+  GRESKA
+}
+
+model Mec {
+  id          Int        @id @default(autoincrement())
+  status      StatusMeca @default(CEKA)
+  botXId      Int
+  botOId      Int
+  botX        Bot        @relation("BotX", fields: [botXId], references: [id])
+  botO        Bot        @relation("BotO", fields: [botOId], references: [id])
+  pokrenuoId  Int
+  pokrenuo    Korisnik   @relation(fields: [pokrenuoId], references: [id])
+  /// "X", "O" ili null (nereseno ili nezavrsen mec)
+  pobednik    String?
+  razlog      String?
+  potezi      Json       @default("[]")
+  dnevnikX    String     @default("")
+  dnevnikO    String     @default("")
+  kreiran     DateTime   @default(now())
+  zavrsen     DateTime?
+
+  @@index([status])
+}

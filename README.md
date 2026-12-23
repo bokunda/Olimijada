@@ -1,4 +1,53 @@
-# Olimijada-by-Summanus
+# Olimijada
+
+Platforma na kojoj botovi igraju jedni protiv drugih. Dodaš program u JavaScript-u ili Python-u, on odigra meč, a ti ga pogledaš potez po potez.
+
+| Folder | Sadržaj |
+|---|---|
+| `api/` | NestJS, Prisma, PostgreSQL i izvršavanje botova u Docker-u |
+| `web/` | Angular aplikacija |
+| `Demo/` | Verzija iz 2018, kao referenca ([uputstvo](Demo/README.md)) |
+| `Docs/` | Originalna dokumentacija |
+
+## Prvo pokretanje
+
+Potrebni su Node 24 i pokrenut Docker.
+
+1. Slike za botove: `docker pull node:24-alpine` i `docker pull python:3.13-alpine`
+2. Kopiraj `.env.example` u `.env` i upiši `POSTGRES_PASSWORD`.
+3. Kopiraj `api/.env.example` u `api/.env` i popuni ga. Lozinka u `DATABASE_URL` je ista kao u koraku 2.
+4. Baza: `docker compose up -d --wait`
+5. Iz `api/`: `npm ci`, `npm run build`, `npm run baza`
+6. Iz `web/`: `npm ci`
+
+## Pokretanje
+
+- Baza: `docker compose up -d`
+- API: `npm --prefix api start`
+- Web: `npm --prefix web start`, pa otvori http://localhost:4200
+
+Za registraciju treba `POZIVNICA` iz `api/.env`.
+
+## Kako bot igra
+
+Za svaki potez bot dobija jedan red na standardni ulaz i ispisuje broj polja od 0 do 8:
+
+```
+{"tabla": ["X", null, "O", null, null, null, null, null, null], "ja": "X"}
+```
+
+Primeri su u [`api/primeri`](api/primeri). Greška, nedozvoljen potez ili isteklo vreme znače poraz.
+
+Svaki bot radi u svom kontejneru: bez mreže, bez upisa na disk, bez root prava, sa 96 MB memorije i pola procesora. Kontejner ipak deli kernel sa domaćinom, zato pozivnicu daj samo ljudima kojima veruješ.
+
+## Testovi
+
+- `npm --prefix api test`: pravila igre, lozinke i zlonamerni botovi (traži Docker)
+- `npm --prefix api run test:tok`: ceo tok kroz pokrenut API; pravi test naloge u lokalnoj bazi
+
+---
+
+# Originalni projekat: Olimijada by Summanus
 
 Technology stack
 - [Node.js](https://nodejs.org/en)
