@@ -7,7 +7,7 @@ const dbPristup = require('./database.js');
 var mail = require('./mailer');
 
 var tokenGenerator = require('jsonwebtoken');
-var tajniKljuc = '?tajniKljuc-Summanus1481';
+var tajniKljuc = require('./config').jwtSecret;
 
 const ruter = express.Router();
 const urlencodedParser = bodyParser.urlencoded({ extended: false });

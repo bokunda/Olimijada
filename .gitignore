@@ -1,0 +1,26 @@
+# Zavisnosti i build
+node_modules/
+dist/
+coverage/
+npm-debug.log*
+
+# Tajne
+.env
+.env.*
+!.env.example
+.htpasswd
+
+# Lokalni podaci
+*.db
+!Demo/Backend/Simulacije.db
+Demo/Backend/public/upload/botovi/*
+Demo/Backend/public/upload/pravila/*
+!Demo/Backend/public/upload/*/.gitkeep
+
+# Alati i OS
+.svn/
+.idea/
+.vscode/
+~$*
+.DS_Store
+Thumbs.db

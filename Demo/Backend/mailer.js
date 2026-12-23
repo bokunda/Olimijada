@@ -1,25 +1,24 @@
-var exports = module.exports = {};
-
 const nodemailer = require('nodemailer');
-let transporter = nodemailer.createTransport
-({
+const config = require('./config');
+
+const podesen = Boolean(config.mailUser && config.mailPass);
+const transporter = podesen ? nodemailer.createTransport({
 	service: 'gmail',
-	auth: 
-	{
-		user: 'olimijada.summanus@gmail.com',
-		pass: 'nikola1997'
-	}
-});
+	auth: { user: config.mailUser, pass: config.mailPass }
+}) : null;
 
 exports.sendMail = function(email, sub, poruka)
 {
-	let mailOptions = 
+	if (!podesen)
 	{
-		from: 'olimijada.summanus@gmail.com',
+		console.warn('Mejl nije poslat: MAIL_USER i MAIL_PASS nisu podeseni.');
+		return;
+	}
+
+	transporter.sendMail({
+		from: config.mailUser,
 		to: email,
 		subject: sub,
 		text: poruka
-	};
-
-	transporter.sendMail(mailOptions);
-}
+	});
+};

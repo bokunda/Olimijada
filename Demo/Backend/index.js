@@ -12,7 +12,7 @@ var google = require('googleapis');
 //var tokMeca = require('./tokMeca').tokMeca;
 
 var tokenGenerator = require('jsonwebtoken');
-var tajniKljuc = '?tajniKljuc-Summanus1481';
+var tajniKljuc = require('./config').jwtSecret;
 
 const ruter = express.Router();
 const urlencodedParser = bodyParser.urlencoded({ extended: true });
