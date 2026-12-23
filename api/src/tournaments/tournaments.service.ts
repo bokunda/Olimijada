@@ -59,10 +59,12 @@ export class TournamentsService {
       }
 
       const botId = (seed: number) => tournament.entries[seed - 1].botId;
+      const versionId = (seed: number) => tournament.entries[seed - 1].versionId!;
       if (next.length) {
         await tx.match.createMany({
           data: next.map(({ round, pairing, x, o }) => ({
-            tournamentId: id, game: tournament.game, round, pairing, botXId: botId(x), botOId: botId(o),
+            tournamentId: id, game: tournament.game, round, pairing,
+            botXId: botId(x), botOId: botId(o), versionXId: versionId(x), versionOId: versionId(o),
           })),
         });
       }

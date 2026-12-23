@@ -59,17 +59,17 @@ export class MatchRunnerService implements OnApplicationBootstrap {
       UPDATE "Match" SET status = 'RUNNING'
       WHERE id = (
         SELECT id FROM "Match" WHERE status = 'QUEUED'
-        -- Single matches go first, so a large tournament does not hold them up.
-        ORDER BY "tournamentId" IS NOT NULL, id
+        -- Single matches go first, so a tournament or a series does not hold them up.
+        ORDER BY "tournamentId" IS NOT NULL OR "seriesId" IS NOT NULL, id
         LIMIT 1 FOR UPDATE SKIP LOCKED)
       RETURNING id`;
     return rows[0]?.id ?? null;
   }
 
   private async run(id: number) {
-    const match = await this.db.match.findUniqueOrThrow({ where: { id }, include: { botX: true, botO: true } });
-    const x = new DockerBot(match.game, match.botX.language, match.botX.code);
-    const o = new DockerBot(match.game, match.botO.language, match.botO.code);
+    const match = await this.db.match.findUniqueOrThrow({ where: { id }, include: { versionX: true, versionO: true } });
+    const x = new DockerBot(match.game, match.versionX.language, match.versionX.code);
+    const o = new DockerBot(match.game, match.versionO.language, match.versionO.code);
     try {
       await Promise.all([x.start(), o.start()]);
       const result = await playMatch(GAMES[match.game], { X: x, O: o });
@@ -101,14 +101,14 @@ export class MatchRunnerService implements OnApplicationBootstrap {
     const clean = (text: string) => text.replaceAll('\0', '');
     const { winner, reason, reasonDetail, moves } = result;
     await this.db.$transaction(async (tx) => {
-      const { botXId, botOId } = await tx.match.findUniqueOrThrow({ where: { id } });
+      const { botXId, botOId, seriesId } = await tx.match.findUniqueOrThrow({ where: { id } });
       // Always locking in the same order keeps parallel matches from deadlocking.
       await tx.$queryRaw`SELECT id FROM "Bot" WHERE id IN (${botXId}, ${botOId}) ORDER BY id FOR UPDATE`;
       const botX = await tx.bot.findUniqueOrThrow({ where: { id: botXId } });
       const botO = await tx.bot.findUniqueOrThrow({ where: { id: botOId } });
 
       let change: number | null = null;
-      if (botX.ownerId !== botO.ownerId) {
+      if (botX.ownerId !== botO.ownerId && seriesId === null) {
         change = eloChange(botX.elo, botO.elo, winner === 'X' ? 1 : winner === 'O' ? 0 : 0.5);
         const counter = (mark: Mark) => (winner === null ? 'draws' : winner === mark ? 'wins' : 'losses');
         await tx.bot.update({

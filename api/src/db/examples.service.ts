@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
-import { DbService } from './db.service.js';
+import { DbService, latestVersion } from './db.service.js';
 
 export const EXAMPLES = [
   { game: 'TIC_TAC_TOE', name: 'Random', language: 'JS', file: 'examples/tic_tac_toe_random.js' },
@@ -22,8 +22,15 @@ export class ExamplesService implements OnModuleInit {
     });
     for (const { game, name, language, file } of EXAMPLES) {
       const code = await readFile(file, 'utf8');
-      const { count } = await this.db.bot.updateMany({ where: { ownerId, game, name }, data: { language, code } });
-      if (!count) await this.db.bot.create({ data: { game, name, language, code, ownerId } });
+      const bot = await this.db.bot.findFirst({ where: { ownerId, game, name }, include: { versions: latestVersion } });
+      const latest = bot?.versions[0];
+      if (!bot) {
+        await this.db.bot.create({ data: { game, name, ownerId, versions: { create: { number: 1, language, code } } } });
+      } else if (latest?.code !== code) {
+        await this.db.botVersion.create({
+          data: { botId: bot.id, number: (latest?.number ?? 0) + 1, language, code },
+        });
+      }
     }
   }
 }

@@ -8,7 +8,7 @@ import type { Board, GameName, Mark } from '../game/game.js';
 import { BotError, type Player } from '../game/match.js';
 
 const run = promisify(execFile);
-const LABEL = 'olimijada.bot=1';
+const LABEL = 'olimijada.bot';
 
 const LANGUAGES = {
   JS: { image: 'node:24-alpine', file: 'bot.js', command: ['node', '--max-old-space-size=48', '/bot/bot.js'] },
@@ -62,7 +62,7 @@ export class DockerBot implements Player {
     this.process = spawn('docker', [
       'run', '--rm', '-i', '--init', '--pull', 'never',
       '--name', this.container,
-      '--label', LABEL,
+      '--label', `${LABEL}=${process.pid}`,
       '--network', 'none',
       '--read-only',
       '--user', '65534:65534',

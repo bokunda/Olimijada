@@ -1,11 +1,10 @@
 import { Component, computed, effect, type ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Api, type Bot, errorKey, type ErrorKey, gameFromSlug, type Language } from '../api';
+import { Api, type Bot, errorKey, type ErrorKey, gameFromSlug } from '../api';
+import { type BotFile, readBotFile } from '../bot-file';
 import { GameTabs } from '../components/game-tabs';
 import { I18n } from '../i18n/i18n';
-
-const LANGUAGES: Record<string, Language> = { js: 'JS', py: 'PYTHON' };
 
 @Component({
   selector: 'app-games',
@@ -38,7 +37,7 @@ const LANGUAGES: Record<string, Language> = { js: 'JS', py: 'PYTHON' };
               <input #file type="file" accept=".js,.py" (change)="choose()" />
               <b>{{ t().game.chooseFile }}</b><span class="icon" aria-hidden="true">cloud_upload</span>
             </label>
-            @if (code()) {
+            @if (chosen()) {
               <form (ngSubmit)="add()">
                 <label for="name">{{ t().game.botName }}</label>
                 <input id="name" name="name" maxlength="30" [(ngModel)]="name" />
@@ -50,7 +49,7 @@ const LANGUAGES: Record<string, Language> = { js: 'JS', py: 'PYTHON' };
               <ul class="rows">
                 @for (bot of mine(); track bot.id) {
                   <li>
-                    <span>{{ bot.name }} <small>{{ bot.language === 'JS' ? 'JavaScript' : 'Python' }}, ELO {{ bot.elo }}</small></span>
+                    <span><a [routerLink]="['/bots', bot.id]">{{ bot.name }}</a> <small>{{ bot.language === 'JS' ? 'JavaScript' : 'Python' }}, ELO {{ bot.elo }}</small></span>
                     @if (deleting() === bot.id) {
                       <button class="text-button danger" (click)="remove(bot)">{{ t().game.confirmDelete }}</button>
                     } @else {
@@ -86,11 +85,19 @@ const LANGUAGES: Record<string, Language> = { js: 'JS', py: 'PYTHON' };
                 } @empty { <p>{{ t().game.notFound }}</p> }
               </div>
 
+              <label for="length">{{ t().game.length }}</label>
+              <select id="length" name="length" [(ngModel)]="inSeries">
+                <option [ngValue]="false">{{ t().game.oneMatch }}</option>
+                <option [ngValue]="true">{{ t().game.inSeries }}</option>
+              </select>
+
+              @if (!inSeries) {
               <label for="first">{{ t().game.whoStarts }}</label>
               <select id="first" name="first" [(ngModel)]="iStart">
                 <option [ngValue]="true">{{ t().game.iStart }}</option>
                 <option [ngValue]="false">{{ t().game.opponentStarts }}</option>
               </select>
+              }
               @if (opponent(); as other) {
                 <button class="button wide" [disabled]="busy()">{{ t().game.playAgainst(other.name) }}</button>
               }
@@ -134,11 +141,11 @@ export class GamesPage {
 
   protected readonly busy = signal(false);
   protected readonly error = signal<ErrorKey | null>(null);
-  protected readonly code = signal('');
+  protected readonly chosen = signal<BotFile | null>(null);
   protected readonly deleting = signal<number | null>(null);
   protected name = '';
   protected iStart = true;
-  private language?: Language;
+  protected inSeries = false;
 
   constructor() {
     effect(() => {
@@ -149,21 +156,20 @@ export class GamesPage {
 
   protected async choose() {
     const file = this.file()?.nativeElement.files?.[0];
-    this.code.set('');
+    this.chosen.set(null);
     if (!file) return;
-    this.language = LANGUAGES[file.name.split('.').pop()!.toLowerCase()];
-    if (!this.language) return this.error.set('UNSUPPORTED_FILE');
-    if (!file.size || file.size > 50_000) return this.error.set('BOT_CODE_LENGTH');
+    const read = await readBotFile(file);
+    if (typeof read === 'string') return this.error.set(read);
     this.error.set(null);
-    this.name = file.name.replace(/\.\w+$/, '').slice(0, 30);
-    this.code.set(await file.text());
+    this.name = read.name;
+    this.chosen.set(read);
   }
 
   protected add() {
     return this.attempt(async () => {
-      const bot = { name: this.name.trim(), game: this.game(), language: this.language!, code: this.code() };
-      const { id } = await this.api.addBot(bot);
-      this.code.set('');
+      const { language, code } = this.chosen()!;
+      const { id } = await this.api.addBot({ name: this.name.trim(), game: this.game(), language, code });
+      this.chosen.set(null);
       this.file()!.nativeElement.value = '';
       this.myBotId.set(id);
       await this.refresh();
@@ -182,6 +188,11 @@ export class GamesPage {
     const [mine, other] = [this.myBot(), this.opponent()];
     if (!mine || !other) return;
     return this.attempt(async () => {
+      if (this.inSeries) {
+        const { id } = await this.api.playSeries(mine.id, other.id);
+        await this.router.navigate(['/series', id]);
+        return;
+      }
       const { id } = await (this.iStart ? this.api.playMatch(mine.id, other.id) : this.api.playMatch(other.id, mine.id));
       await this.router.navigate(['/matches', id]);
     });

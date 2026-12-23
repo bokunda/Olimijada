@@ -21,6 +21,7 @@ model User {
   createdAt      DateTime @default(now())
   bots           Bot[]
   matches        Match[]
+  series         Series[]
 }
 
 enum Game {
@@ -37,12 +38,11 @@ model Bot {
   id         Int               @id @default(autoincrement())
   name       String
   game       Game
-  language   Language
-  code       String
   deleted    Boolean           @default(false)
   createdAt  DateTime          @default(now())
   ownerId    Int
   owner      User              @relation(fields: [ownerId], references: [id])
+  versions   BotVersion[]
   matchesAsX Match[]           @relation("BotX")
   matchesAsO Match[]           @relation("BotO")
   /// Only matches between bots of different owners count
@@ -51,8 +51,42 @@ model Bot {
   draws      Int               @default(0)
   losses     Int               @default(0)
   entries    TournamentEntry[]
+  seriesAsA  Series[]          @relation("BotA")
+  seriesAsB  Series[]          @relation("BotB")
 
   @@index([ownerId])
+}
+
+/// The code of a bot. A new version keeps the bot's rating and history.
+model BotVersion {
+  id         Int               @id @default(autoincrement())
+  botId      Int
+  bot        Bot               @relation(fields: [botId], references: [id])
+  number     Int
+  language   Language
+  code       String
+  createdAt  DateTime          @default(now())
+  matchesAsX Match[]           @relation("VersionX")
+  matchesAsO Match[]           @relation("VersionO")
+  entries    TournamentEntry[]
+
+  @@unique([botId, number])
+}
+
+/// Several unrated matches between two bots, with sides swapped
+model Series {
+  id            Int      @id @default(autoincrement())
+  botAId        Int
+  botBId        Int
+  botA          Bot      @relation("BotA", fields: [botAId], references: [id])
+  botB          Bot      @relation("BotB", fields: [botBId], references: [id])
+  requestedById Int
+  requestedBy   User     @relation(fields: [requestedById], references: [id])
+  createdAt     DateTime @default(now())
+  matches       Match[]
+
+  @@index([botAId])
+  @@index([botBId])
 }
 
 enum TournamentFormat {
@@ -87,8 +121,11 @@ model TournamentEntry {
   botId        Int
   /// Rank by ELO, assigned when the tournament starts
   seed         Int?
-  tournament   Tournament @relation(fields: [tournamentId], references: [id])
-  bot          Bot        @relation(fields: [botId], references: [id])
+  /// The version the bot plays with, fixed when the tournament starts
+  versionId    Int?
+  version      BotVersion? @relation(fields: [versionId], references: [id])
+  tournament   Tournament  @relation(fields: [tournamentId], references: [id])
+  bot          Bot         @relation(fields: [botId], references: [id])
 
   @@id([tournamentId, botId])
 }
@@ -121,11 +158,17 @@ model Match {
   botOId        Int
   botX          Bot         @relation("BotX", fields: [botXId], references: [id])
   botO          Bot         @relation("BotO", fields: [botOId], references: [id])
+  versionXId    Int
+  versionOId    Int
+  versionX      BotVersion  @relation("VersionX", fields: [versionXId], references: [id])
+  versionO      BotVersion  @relation("VersionO", fields: [versionOId], references: [id])
   /// Null for tournament matches
   requestedById Int?
   requestedBy   User?       @relation(fields: [requestedById], references: [id])
   tournamentId  Int?
   tournament    Tournament? @relation(fields: [tournamentId], references: [id])
+  seriesId      Int?
+  series        Series?     @relation(fields: [seriesId], references: [id])
   round         Int?
   pairing       Int?
   /// "X", "O" or null (a draw or an unfinished match)
@@ -143,6 +186,7 @@ model Match {
 
   @@index([tournamentId])
   @@index([status])
+  @@index([seriesId])
   @@index([botXId])
   @@index([botOId])
 }

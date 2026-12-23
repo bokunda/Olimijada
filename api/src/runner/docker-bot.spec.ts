@@ -40,7 +40,8 @@ except BaseException as e:
 describe('DockerBot', { timeout: 40000, concurrent: true }, () => {
   beforeAll(() => checkDocker());
   afterAll(() => {
-    const leftovers = execFileSync('docker', ['ps', '-aq', '--filter', 'label=olimijada.bot=1']).toString();
+    // Only this process's containers: a running server has its own.
+    const leftovers = execFileSync('docker', ['ps', '-aq', '--filter', `label=olimijada.bot=${process.pid}`]).toString();
     expect(leftovers.trim()).toBe('');
   });
 

@@ -1,4 +1,5 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Api, errorKey, type ErrorKey, gameFromSlug, type RankedBot } from '../api';
 import { GameTabs } from '../components/game-tabs';
 import { Notice } from '../components/notice';
@@ -6,7 +7,7 @@ import { I18n } from '../i18n/i18n';
 
 @Component({
   selector: 'app-leaderboard',
-  imports: [GameTabs, Notice],
+  imports: [RouterLink, GameTabs, Notice],
   template: `
     <div class="page">
       <section class="card">
@@ -29,7 +30,7 @@ import { I18n } from '../i18n/i18n';
                   @for (bot of all; track bot.id) {
                     <tr [class.mine]="bot.mine">
                       <td>@if (medals[$index]; as medal) { <img class="medal" [src]="'/images/medals/' + medal + '.png'" [alt]="$index + 1" /> } @else { {{ $index + 1 }} }</td>
-                      <td>{{ bot.name }} <small>{{ bot.owner }}</small></td>
+                      <td><a [routerLink]="['/bots', bot.id]">{{ bot.name }}</a> <small>{{ bot.owner }}</small></td>
                       <td class="number"><b>{{ bot.elo }}</b></td>
                       <td class="number">{{ bot.wins }}</td><td class="number">{{ bot.draws }}</td><td class="number">{{ bot.losses }}</td>
                     </tr>

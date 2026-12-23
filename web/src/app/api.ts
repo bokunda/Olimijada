@@ -27,6 +27,7 @@ export interface Bot {
   name: string;
   game: Game;
   language: Language;
+  version: number;
   elo: number;
   wins: number;
   draws: number;
@@ -60,6 +61,7 @@ export const MATCHES_PER_PAGE = 30;
 export interface MatchFilter {
   active: boolean;
   mine?: boolean;
+  bot?: number;
   game?: Game;
   before?: number;
 }
@@ -68,12 +70,45 @@ export interface Match extends MatchSummary {
   reason: keyof Dictionary['match']['reasons'] | null;
   reasonDetail: string | null;
   eloChange: number | null;
+  seriesId: number | null;
+  versionX: number;
+  versionO: number;
   moves: { mark: Mark; cell: number; ms: number }[];
   logX: string | null;
   logO: string | null;
 }
 
-export type RankedBot = Omit<Bot, 'game' | 'language'>;
+export type RankedBot = Omit<Bot, 'game' | 'language' | 'version'>;
+
+export interface RatingPoint {
+  matchId: number;
+  finishedAt: string;
+  elo: number;
+  change: number;
+}
+
+export interface BotDetails extends Bot {
+  deleted: boolean;
+  versions: { number: number; language: Language; createdAt: string }[];
+  history: RatingPoint[];
+  opponents: (MatchBot & { wins: number; draws: number; losses: number })[];
+  series: { id: number; createdAt: string; opponent: MatchBot }[];
+}
+
+export interface BotVersion {
+  number: number;
+  language: Language;
+  code: string;
+}
+
+/** A and B are the two bots; `first` plays X. */
+export interface Series {
+  id: number;
+  game: Game;
+  botA: MatchBot;
+  botB: MatchBot;
+  matches: { id: number; status: MatchStatus; first: 'A' | 'B'; winner: 'A' | 'B' | null }[];
+}
 
 export type TournamentFormat = 'LEAGUE' | 'CUP';
 export type TournamentStatus = 'REGISTRATION' | 'RUNNING' | 'FINISHED' | 'CANCELLED';
@@ -186,17 +221,26 @@ export class Api {
   bots = () => this.wait(this.http.get<Bot[]>('/api/bots'));
   addBot = (bot: { name: string; game: Game; language: Language; code: string }) =>
     this.wait(this.http.post<{ id: number }>('/api/bots', bot));
+  bot = (id: number) => this.wait(this.http.get<BotDetails>(`/api/bots/${id}`));
+  version = (id: number, number: number) =>
+    this.wait(this.http.get<BotVersion>(`/api/bots/${id}/versions/${number}`));
+  addVersion = (id: number, { language, code }: { language: Language; code: string }) =>
+    this.wait(this.http.post<{ number: number }>(`/api/bots/${id}/versions`, { language, code }));
   deleteBot = (id: number) => this.wait(this.http.delete(`/api/bots/${id}`));
 
-  matches = ({ active, mine = false, game, before }: MatchFilter) =>
+  matches = ({ active, mine = false, bot, game, before }: MatchFilter) =>
     this.wait(
       this.http.get<MatchSummary[]>('/api/matches', {
-        params: { active, mine, ...(game && { game }), ...(before && { before }) },
+        params: { active, mine, ...(game && { game }), ...(bot && { bot }), ...(before && { before }) },
       }),
     );
   match = (id: number) => this.wait(this.http.get<Match>(`/api/matches/${id}`));
   playMatch = (botX: number, botO: number) =>
     this.wait(this.http.post<{ id: number }>('/api/matches', { botX, botO }));
+
+  series = (id: number) => this.wait(this.http.get<Series>(`/api/series/${id}`));
+  playSeries = (botA: number, botB: number) =>
+    this.wait(this.http.post<{ id: number }>('/api/series', { botA, botB }));
 
   leaderboard = (game: Game) => this.wait(this.http.get<RankedBot[]>('/api/leaderboard', { params: { game } }));
 

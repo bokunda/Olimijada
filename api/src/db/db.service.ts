@@ -13,3 +13,6 @@ export class DbService extends PrismaClient implements OnModuleDestroy {
     await this.$disconnect();
   }
 }
+
+/** For `versions`: only the newest one, which is the one that plays. */
+export const latestVersion = { orderBy: { number: 'desc' }, take: 1 } as const;

@@ -2,12 +2,14 @@ import { inject } from '@angular/core';
 import { type CanActivateFn, Router, type Routes, type UrlMatcher } from '@angular/router';
 import { Api } from './api';
 import { AccountPage } from './pages/account';
+import { BotPage } from './pages/bot';
 import { FaqPage } from './pages/faq';
 import { GamesPage } from './pages/games';
 import { HomePage } from './pages/home';
 import { LeaderboardPage } from './pages/leaderboard';
 import { LoginPage } from './pages/login';
 import { MatchesPage } from './pages/matches';
+import { SeriesPage } from './pages/series';
 import { TournamentPage } from './pages/tournament';
 import { TournamentsPage } from './pages/tournaments';
 
@@ -47,6 +49,8 @@ export const routes: Routes = [
     children: [
       { matcher: matches, component: MatchesPage },
       { path: 'account', component: AccountPage },
+      { path: 'bots/:id', component: BotPage },
+      { path: 'series/:id', component: SeriesPage },
       { path: 'tournaments', component: TournamentsPage },
       { path: 'tournaments/:id', component: TournamentPage },
       { path: 'leaderboard', component: LeaderboardPage },

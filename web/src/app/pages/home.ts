@@ -1,6 +1,6 @@
 import { Component, computed, inject, type OnDestroy, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Api, type Bot, GAME_IMAGES, GAME_SLUGS, type MatchSummary, type Stats } from '../api';
+import { Api, type Bot, GAME_IMAGES, type MatchSummary, type Stats } from '../api';
 import { MatchList } from '../components/match-list';
 import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
@@ -31,7 +31,7 @@ import { I18n } from '../i18n/i18n';
                 <ul class="rows bot-rows">
                   @for (bot of mine; track bot.id) {
                     <li>
-                      <a [routerLink]="['/games', slugs[bot.game]]">
+                      <a [routerLink]="['/bots', bot.id]">
                         <img [src]="images[bot.game]" [alt]="t().games[bot.game]" />
                         <span>{{ bot.name }}<small>{{ t().home.record(bot.wins, bot.draws, bot.losses) }}</small></span>
                         <b>ELO {{ bot.elo }}</b>
@@ -98,7 +98,6 @@ export class HomePage implements OnInit, OnDestroy {
   protected readonly api = inject(Api);
   protected readonly t = inject(I18n).t;
   protected readonly images = GAME_IMAGES;
-  protected readonly slugs = GAME_SLUGS;
   protected readonly bots = signal<Bot[] | null>(null);
   protected readonly matches = signal<MatchSummary[] | null>(null);
   protected readonly stats = signal<Stats | null>(null);

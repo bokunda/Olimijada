@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Use
 import { IsEnum, IsInt, Length } from 'class-validator';
 import { ApiError } from '../api-error.js';
 import { AdminGuard, CurrentUser, type Session, SessionGuard } from '../auth/session.guard.js';
-import { DbService } from '../db/db.service.js';
+import { DbService, latestVersion } from '../db/db.service.js';
 import { Game, TournamentFormat } from '../generated/prisma/enums.js';
 import { MatchRunnerService } from '../matches/match-runner.service.js';
 import { cupRounds, standings } from './schedule.js';
@@ -140,13 +140,14 @@ export class TournamentsController {
       await tx.tournamentEntry.deleteMany({ where: { tournamentId: id, bot: { owner: { isBanned: true } } } });
       const entries = await tx.tournamentEntry.findMany({
         where: { tournamentId: id },
+        include: { bot: { select: { versions: latestVersion } } },
         orderBy: [{ bot: { elo: 'desc' } }, { botId: 'asc' }],
       });
       if (entries.length < 2) throw new ApiError('NOT_ENOUGH_BOTS');
-      for (const [i, { botId }] of entries.entries()) {
+      for (const [i, { botId, bot }] of entries.entries()) {
         await tx.tournamentEntry.update({
           where: { tournamentId_botId: { tournamentId: id, botId } },
-          data: { seed: i + 1 },
+          data: { seed: i + 1, versionId: bot.versions[0].id },
         });
       }
     });

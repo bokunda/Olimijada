@@ -108,6 +108,38 @@ assert.equal((await a('GET', '/matches?before=x')).status, 400);
 assert.equal(againstSlow.logO, null);
 assert.match((await b('GET', `/matches/${againstSlow.id}`)).body.logO, /secret message/);
 
+// Versions: the rating stays, a finished match keeps its version, and only the owner sees the code
+const codeOf = async (k, number) => k('GET', `/bots/${good}/versions/${number}`);
+const before = (await a('GET', `/bots/${good}`)).body;
+assert.equal(before.history.at(-1).elo, before.elo);
+assert.ok(before.opponents.some((o) => o.id === slow && o.wins === 1));
+assert.deepEqual((await a('POST', `/bots/${good}/versions`, { language: 'JS', code: 'for(;;);' })).body, { number: 2 });
+await fails(b('POST', `/bots/${good}/versions`, { language: 'JS', code: 'x' }), 404, 'BOT_NOT_FOUND');
+const updated = (await a('GET', `/bots/${good}`)).body;
+assert.deepEqual([updated.version, updated.language, updated.elo], [2, 'JS', before.elo]);
+assert.equal((await codeOf(a, 2)).body.code, 'for(;;);');
+await fails(codeOf(b, 1), 403, 'BOT_NOT_YOURS');
+await fails(codeOf(a, 3), 404, 'VERSION_NOT_FOUND');
+const withNew = await playedMatch(a, (await a('POST', '/matches', { botX: good, botO: builtIn[0].id })).body.id);
+assert.deepEqual([withNew.versionX, withNew.reason], [2, 'TIMEOUT']);
+assert.equal((await a('GET', `/matches/${plain.id}`)).body.versionX, 1);
+
+// Series: ten matches, alternating sides, no effect on ratings
+const seriesBot = await addBot(b, 'JS', readFileSync('examples/tic_tac_toe_random.js', 'utf8'));
+await fails(b('POST', '/series', { botA: seriesBot, botB: seriesBot }), 400, 'SAME_BOT');
+await fails(b('POST', '/series', { botA: builtIn[0].id, botB: builtIn[1].id }), 403, 'NEEDS_OWN_BOT');
+const twoSeries = await Promise.all([1, 2].map(() => b('POST', '/series', { botA: seriesBot, botB: builtIn[1].id })));
+assert.deepEqual(twoSeries.map((r) => r.status).sort(), [201, 400]);
+const seriesId = twoSeries.find((r) => r.status === 201).body.id;
+const series = await until(b, `/series/${seriesId}`, (s) => s.matches.every((m) => m.status === 'FINISHED'));
+assert.deepEqual(series.matches.map((m) => m.first).join(''), 'ABABABABAB');
+const afterSeries = (await b('GET', `/bots/${seriesBot}`)).body;
+assert.deepEqual([afterSeries.elo, afterSeries.wins + afterSeries.losses + afterSeries.draws], [1000, 0]);
+assert.equal(afterSeries.series[0].id, seriesId);
+assert.equal(afterSeries.opponents[0].wins + afterSeries.opponents[0].draws + afterSeries.opponents[0].losses, 10);
+assert.deepEqual((await b('GET', `/matches?bot=${seriesBot}`)).body, []);
+assert.equal((await b('DELETE', `/bots/${seriesBot}`)).status, 204);
+
 // Deleting
 await fails(b('DELETE', `/bots/${good}`), 404, 'BOT_NOT_FOUND');
 assert.equal((await a('DELETE', `/bots/${good}`)).status, 204);
@@ -153,12 +185,16 @@ assert.deepEqual(starts.map((r) => r.status).sort(), [204, 409]);
 assert.equal((await a('POST', `/tournaments/${cup}/start`)).status, 204);
 await fails(enter(b, league, botB2), 409, 'REGISTRATION_CLOSED');
 
+// A version added during a tournament does not play in it
+assert.equal((await b('POST', `/bots/${botB}/versions`, { language: 'JS', code: 'process.exit(3)' })).status, 201);
 const [leagueEnd, cupEnd] = await Promise.all([playedTournament(a, league), playedTournament(a, cup)]);
 const botWithSeed = (tournament, seed) => tournament.entries.find((e) => e.seed === seed).botId;
 assert.equal(leagueEnd.status, 'FINISHED');
 assert.equal(leagueEnd.matches.length, 6);
 assert.ok(leagueEnd.standings.every((row) => row.played === 4));
 assert.equal(leagueEnd.winnerId, botWithSeed(leagueEnd, leagueEnd.standings[0].seed));
+const inLeague = await Promise.all(leagueEnd.matches.map(async (m) => (await a('GET', `/matches/${m.id}`)).body));
+assert.ok(inLeague.every((m) => m.reason === 'LINE' || m.reason === 'DRAW'));
 assert.equal(cupEnd.matches.length, 4);
 assert.equal(cupEnd.winnerId, botWithSeed(cupEnd, cupEnd.rounds.at(-1)[0].winner));
 assert.equal(await totalElo(), eloBefore); // what one gains, the other loses
