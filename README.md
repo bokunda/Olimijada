@@ -7,6 +7,7 @@ A platform where bots play against each other. You add a program written in Java
 | `api/` | NestJS, Prisma, PostgreSQL, and running bots in Docker |
 | `web/` | Angular application |
 | `Demo/` | The version from 2018, kept as a reference ([instructions](Demo/README.md)) |
+| `Docs/guide/` | User guide in [English](Docs/guide/en/README.md) and [Serbian](Docs/guide/sr/README.md) |
 | `Docs/` | The original documentation |
 
 ## Setup
@@ -17,7 +18,7 @@ You need Node 24 and Docker running.
 2. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`.
 3. Copy `api/.env.example` to `api/.env` and fill it in. The password in `DATABASE_URL` is the one from step 2.
 4. Database: `docker compose up -d --wait`
-5. In `api/`: `npm ci`, `npm run build`, `npm run db`
+5. In `api/`: `npm ci`, `npm run build`, `npm run db` (repeat these after every update)
 6. In `web/`: `npm ci`
 
 ## Running
@@ -42,23 +43,26 @@ The interface texts are in [`web/src/app/i18n`](web/src/app/i18n). English is th
 
 - **League:** everyone plays everyone twice, with sides swapped. A win is worth 3 points and a draw 1. Ties are broken by wins, then by the rating at the start of the tournament.
 - **Cup:** each tie is two matches with sides swapped. If they are level, the bot with the higher rating at the start of the tournament goes through. If the number of bots is not a power of two, the best ones get a bye.
+- A tournament can have a start time. It then starts by itself, or is cancelled if it has fewer than two bots.
 - A tournament has 2 to 16 bots, one per user. An administrator can also add the built-in bots.
-- **ELO** starts at 1000 (K = 32). Matches between bots of the same owner do not count.
+- **ELO** starts at 1000 (K = 32). Matches between bots of the same owner, series of ten and trials from the editor do not count.
+- A bot can have many versions. A new one keeps the rating, and a tournament plays the version that was current when it started.
 
 ## How a bot plays
 
 For every move the bot receives one line on standard input and prints one number:
 
 ```
-{"game": "TIC_TAC_TOE", "board": ["X", null, "O", null, null, null, null, null, null], "you": "X"}
+{"game": "TIC_TAC_TOE", "board": ["X", null, "O", null, null, null, null, null, null], "you": "X", "moves": [1, 3, 4, 5, 6, 7, 8]}
 ```
 
 | Game | `board` | Move |
 |---|---|---|
 | `TIC_TAC_TOE` | 9 cells | cell from 0 to 8 |
 | `CONNECT_FOUR` | 42 cells, 6 rows of 7 | column from 0 to 6 |
+| `REVERSI` | 64 cells, 8 rows of 8 | cell from 0 to 63 |
 
-Cells go left to right, top to bottom. There are examples in [`api/examples`](api/examples). A crash, an illegal move or running out of time loses the match.
+Cells go left to right, top to bottom, and `moves` lists every legal move. There are examples in [`api/examples`](api/examples). A crash, an illegal move or running out of time loses the match.
 
 Each bot runs in its own container with no network, no disk writes, no root, 96 MB of memory and half a processor core. A container still shares the kernel with the host, so give the invite code only to people you trust.
 
