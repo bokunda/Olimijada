@@ -14,6 +14,8 @@ if (!process.env.JWT_SECRET)
 }
 
 module.exports = {
+	port: Number(process.env.PORT) || 8081,
+	gamePort: Number(process.env.GAME_PORT) || 8008,
 	jwtSecret: process.env.JWT_SECRET,
 	mailUser: process.env.MAIL_USER,
 	mailPass: process.env.MAIL_PASS

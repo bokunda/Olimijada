@@ -290,15 +290,7 @@ export class HeaderComponent implements OnInit {
 
 					//console.log(environment.serverUrl == 'http://localhost:8081/');
 
-					if(('' + environment.serverUrl) == 'http://localhost:8081/')
-					{
-						this.ruta = 'http://localhost:4200/';
-					}
-
-					if(('' + environment.serverUrl) == 'http://147.91.204.116:11000/')
-					{
-						this.ruta = 'http://147.91.204.116:11002/';
-					}
+					this.ruta = window.location.origin + '/';
 
 
 

@@ -68,6 +68,8 @@ appAdmin.use(express.static(path.join(__dirname,'./publicAdmin')));
 //
 app.use(cors({origin: ["http://localhost:4200","http://localhost:4201","http://147.91.204.116:11002","http://147.91.204.116:11001","http://147.91.204.116:11005","http://147.91.204.116:11006"], credentials: true, methods:['GET', 'PUT', 'POST']}));
 app.use(bodyParser.json());
+app.use('/admin', express.static(path.join(__dirname,'../Frontend/Admin/dist')));
+app.use(express.static(path.join(__dirname,'../Frontend/Korisnik/dist')));
 app.use(express.static(path.join(__dirname,'./public')));
 //app.use(express.static(path.join(__dirname,'./index.html')));	//ovde da se stavi da server renderuje neku html stranu i to da radi na nekom portu
 //app.use(fileUpload());
@@ -81,7 +83,7 @@ app.get('/', (req, res, next) =>
 app.use('/',ruter);
 //app.use('/admin',ruterAdmin);
 
-app.listen(8081, function()	
+app.listen(require('./config').port, '127.0.0.1', function()	
 {	
 	console.log(this.address().address);
 	console.log("Server pokrenut na portu " + this.address().port);

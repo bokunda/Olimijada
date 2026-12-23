@@ -101,7 +101,7 @@
     border-radius: 7px;
 
     border: 2px solid black;
-    background: url('http://147.91.204.116:11000/upload/slike/slajder/tekstpozadina.png');
+    background: url('/upload/slike/slajder/tekstpozadina.png');
 }
 
 .rbr > span, .naziv > span, .uloga > span
@@ -116,7 +116,7 @@
     border-radius: 7px;
 
     border: 2px solid black;
-    background: url('http://147.91.204.116:11000/upload/slike/slajder/tekstpozadina.png');
+    background: url('/upload/slike/slajder/tekstpozadina.png');
 }
 
 .rbrZ > span, .nazivZ > span, .ulogaZ > span

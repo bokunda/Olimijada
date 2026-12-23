@@ -11,7 +11,8 @@ exports.sendMail = function(email, sub, poruka)
 {
 	if (!podesen)
 	{
-		console.warn('Mejl nije poslat: MAIL_USER i MAIL_PASS nisu podeseni.');
+		// Lokalni rad bez mejla: poruka (npr. link za verifikaciju) ide u konzolu.
+		console.log('[mejl nije poslat] ' + email + ' | ' + sub + '\n' + poruka);
 		return;
 	}
 

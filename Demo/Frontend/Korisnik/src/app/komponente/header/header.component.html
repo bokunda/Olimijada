@@ -1,7 +1,7 @@
 <mat-card style="display: block; height: 100%; width: 100%; position: absolute; top: 0; left: 0; margin: 0; padding: 0;" [ngStyle]="{'background-color':darkMode ? '#282828' : 'white', 'background-image': 'url(' + slikaPozadina + ')'}">
 <div id="header">
 
-    <mat-toolbar color="primary" style="background-image: url('http://147.91.204.116:11000/upload/slike/pattern-pozadina-v2.jpg');">
+    <mat-toolbar color="primary" style="background-image: url('/upload/slike/pattern-pozadina-v2.jpg');">
         <mat-toolbar-row class="mat-elevation-z6">
 
             <button mat-mini-fab (click)="sidenav.toggle()">
@@ -55,12 +55,12 @@
 
             <button mat-button *ngIf="prijavljen" [matMenuTriggerFor]="profil">
 				<span *ngIf="!prijavljen" class="ikonica">prijava</span>
-                <img *ngIf="prijavljen" style="border-radius: 50%" onchange="loadFile(event);" id="fajlUpload" class="slikaKorisnika" src="{{slikaAvatara}}" onerror="this.src='http://147.91.204.116:11000/upload/slike/podrazumevani_avatar.jpg'" height="32px" width="32px">
+                <img *ngIf="prijavljen" style="border-radius: 50%" onchange="loadFile(event);" id="fajlUpload" class="slikaKorisnika" src="{{slikaAvatara}}" onerror="this.src='/upload/slike/podrazumevani_avatar.jpg'" height="32px" width="32px">
             </button>
 
             <!--<button mat-button *ngIf="prijavljen" (click)="desniSidenav.toggle()">
 				<span *ngIf="!prijavljen" class="ikonica">prijava</span>
-                <img *ngIf="prijavljen" style="border-radius: 50%" onchange="loadFile(event);" id="fajlUpload" class="slikaKorisnika" src="http://147.91.204.116:11000/upload/slike/{{korisnik.urlSlike}}" onerror="this.src='http://147.91.204.116:11000/upload/slike/podrazumevani_avatar.jpg'" height="32px" width="32px">
+                <img *ngIf="prijavljen" style="border-radius: 50%" onchange="loadFile(event);" id="fajlUpload" class="slikaKorisnika" src="/upload/slike/{{korisnik.urlSlike}}" onerror="this.src='/upload/slike/podrazumevani_avatar.jpg'" height="32px" width="32px">
             </button>-->
         </mat-toolbar-row>
     </mat-toolbar>

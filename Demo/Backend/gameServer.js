@@ -229,7 +229,7 @@ app.post('/prenos',function(req,res)
 
 
 //8008
-app.listen(11003, function()
+app.listen(require('./config').gamePort, '127.0.0.1', function()
 {
 	console.log("Game server je pokrenut");
 })

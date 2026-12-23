@@ -36,7 +36,7 @@
     border-radius: 999px;
     left: 0;
     color: white;
-    background: url('http://147.91.204.116:11000/upload/slike/slajder/tekstpozadina_tamnosivo.png');
+    background: url('/upload/slike/slajder/tekstpozadina_tamnosivo.png');
 }
 
 .rightRs {
@@ -50,7 +50,7 @@
     border-radius: 999px;
     right: 0;
     color: white;
-    background: url('http://147.91.204.116:11000/upload/slike/slajder/tekstpozadina_tamnosivo.png');
+    background: url('/upload/slike/slajder/tekstpozadina_tamnosivo.png');
 }
 
 @media screen and (max-width: 540px)

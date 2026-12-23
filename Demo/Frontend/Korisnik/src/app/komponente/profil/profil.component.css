@@ -37,7 +37,7 @@
     display:block;
     height: 312px;
     width: 100%;
-    background-image: url('http://147.91.204.116:11000/upload/slike/coverprofila.jpg');
+    background-image: url('/upload/slike/coverprofila.jpg');
     margin: 0;
     padding: 0;
 }
