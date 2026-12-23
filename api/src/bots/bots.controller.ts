@@ -31,7 +31,8 @@ export class BotsController {
     const bots = await this.db.bot.findMany({
       where: { deleted: false, owner: { isBanned: false } },
       select: {
-        id: true, name: true, game: true, language: true, elo: true, owner: { select: { id: true, username: true } },
+        id: true, name: true, game: true, language: true, elo: true, wins: true, draws: true, losses: true,
+        owner: { select: { id: true, username: true } },
       },
       orderBy: { id: 'asc' },
     });

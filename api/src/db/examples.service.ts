@@ -2,7 +2,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
 import { DbService } from './db.service.js';
 
-const EXAMPLES = [
+export const EXAMPLES = [
   { game: 'TIC_TAC_TOE', name: 'Random', language: 'JS', file: 'examples/tic_tac_toe_random.js' },
   { game: 'TIC_TAC_TOE', name: 'Careful', language: 'PYTHON', file: 'examples/tic_tac_toe_careful.py' },
   { game: 'CONNECT_FOUR', name: 'Random', language: 'JS', file: 'examples/connect_four_random.js' },

@@ -1,77 +1,121 @@
-import { Component, computed, inject, input, type OnDestroy, type OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { Api, errorKey, type ErrorKey, GAME_IMAGES, isActive, type MatchSummary } from '../api';
+import { Component, computed, effect, inject, input, type OnDestroy, signal, untracked } from '@angular/core';
+import { Api, errorKey, type ErrorKey, type Game, GAMES, MATCHES_PER_PAGE, type MatchSummary } from '../api';
+import { MatchList } from '../components/match-list';
 import { MatchPlayer } from '../components/match-player';
+import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
 /** Olimijada TV: the chosen match, or the latest one, with a list of matches below. */
 @Component({
   selector: 'app-matches',
-  imports: [RouterLink, MatchPlayer],
+  imports: [MatchPlayer, MatchList, Notice],
   template: `
     <div class="page">
       @if (selected(); as id) { <app-match-player [id]="id" /> }
-      @if (error(); as key) { <p class="error" role="alert">{{ t().errors[key] }}</p> }
 
-      @if (matches(); as all) {
-        <section class="card">
-          <h2>{{ t().match.list }}</h2>
-          <div class="tabs">
-            <button (click)="showCurrent.set(true)" [attr.aria-pressed]="showCurrent()">{{ t().match.current }}</button>
-            <button (click)="showCurrent.set(false)" [attr.aria-pressed]="!showCurrent()">{{ t().match.finished }}</button>
-          </div>
-          <ul class="match-list">
-            @for (match of listed(); track match.id) {
-              <li>
-                <a [routerLink]="['/matches', match.id]" [attr.aria-current]="match.id === selected() ? 'true' : null">
-                  <img [src]="images[match.game]" [alt]="t().games[match.game]" />
-                  <span [class.winner]="match.winner === 'X'"><b class="x">X</b> {{ match.botX.name }}</span>
-                  <span [class.winner]="match.winner === 'O'"><b class="o">O</b> {{ match.botO.name }}</span>
-                  <span class="result">{{ match.status !== 'FINISHED' ? t().match.status[match.status] : match.winner ? '' : t().match.draw }}</span>
-                </a>
-              </li>
-            } @empty { <li>{{ showCurrent() ? t().match.noCurrent : t().match.noFinished }}</li> }
-          </ul>
-        </section>
-      }
+      <section class="card">
+        <h2>{{ t().match.list }}</h2>
+        <div class="tabs">
+          <button (click)="active.set(true)" [attr.aria-pressed]="active()">{{ t().match.current }}</button>
+          <button (click)="active.set(false)" [attr.aria-pressed]="!active()">{{ t().match.finished }}</button>
+        </div>
+        <div class="filters">
+          <select [attr.aria-label]="t().match.game" (change)="game.set($any($event.target).value)">
+            <option value="">{{ t().match.allGames }}</option>
+            @for (g of games; track g) { <option [value]="g">{{ t().games[g] }}</option> }
+          </select>
+          <label><input type="checkbox" [checked]="mine()" (change)="mine.set($any($event.target).checked)" />{{ t().match.mine }}</label>
+        </div>
+        @if (error(); as key) { <p class="error" role="alert">{{ t().errors[key] }}</p> }
+        @if (matches(); as all) {
+          @if (all.length) {
+            <app-match-list [matches]="all" [selected]="selected()" />
+            @if (hasOlder()) {
+              <p class="more"><button class="button" (click)="loadOlder()" [disabled]="busy()">{{ t().match.older }}</button></p>
+            }
+          } @else {
+            <app-notice icon="live_tv" [text]="active() ? t().match.noCurrent : t().match.noFinished" />
+          }
+        }
+      </section>
     </div>
   `,
 })
-export class MatchesPage implements OnInit, OnDestroy {
+export class MatchesPage implements OnDestroy {
   readonly id = input<string>();
 
   private readonly api = inject(Api);
   protected readonly t = inject(I18n).t;
-  protected readonly images = GAME_IMAGES;
+  protected readonly games = GAMES;
   private timer?: ReturnType<typeof setTimeout>;
-  private destroyed = false;
+  /** Changes with the filters, so answers to an earlier question are ignored. */
+  private query = 0;
 
+  protected readonly active = signal(false);
+  protected readonly game = signal<Game | ''>('');
+  protected readonly mine = signal(false);
   protected readonly matches = signal<MatchSummary[] | null>(null);
+  protected readonly hasOlder = signal(false);
+  protected readonly busy = signal(false);
   protected readonly error = signal<ErrorKey | null>(null);
-  protected readonly showCurrent = signal(false);
-  protected readonly listed = computed(() => this.matches()!.filter((m) => isActive(m) === this.showCurrent()));
+
   /** Fixed on first load, so a newly finished match does not interrupt the one being watched. */
   private readonly latest = signal<number | null>(null);
   protected readonly selected = computed(() => (this.id() ? Number(this.id()) : this.latest()));
+  private readonly filter = computed(() => ({
+    active: this.active(),
+    mine: this.mine(),
+    game: this.game() || undefined,
+  }));
 
-  ngOnInit() {
-    return this.refresh();
+  constructor() {
+    effect(() => {
+      this.filter();
+      untracked(() => {
+        this.matches.set(null);
+        this.hasOlder.set(false);
+        this.busy.set(false);
+        void this.refresh(++this.query);
+      });
+    });
   }
 
   ngOnDestroy() {
-    this.destroyed = true;
+    this.query = -1;
     clearTimeout(this.timer);
   }
 
-  private async refresh() {
+  protected async loadOlder() {
+    const query = this.query;
+    this.busy.set(true);
     try {
-      const matches = await this.api.matches();
-      this.matches.set(matches);
-      this.latest.update((latest) => latest ?? matches.find((m) => m.status === 'FINISHED')?.id ?? null);
+      const older = await this.api.matches({ ...this.filter(), before: this.matches()!.at(-1)!.id });
+      if (query !== this.query) return;
+      this.matches.update((matches) => [...matches!, ...older]);
+      this.hasOlder.set(older.length === MATCHES_PER_PAGE);
       this.error.set(null);
     } catch (error) {
+      if (query === this.query) this.error.set(errorKey(error));
+    }
+    if (query === this.query) this.busy.set(false);
+  }
+
+  private async refresh(query: number) {
+    clearTimeout(this.timer);
+    try {
+      const newest = await this.api.matches(this.filter());
+      if (query !== this.query) return;
+      const shown = this.matches();
+      // Keep the older matches that were already loaded below the refreshed first page.
+      const older = this.active() || !newest.length ? [] : (shown ?? []).filter((m) => m.id < newest.at(-1)!.id);
+      this.matches.set([...newest, ...older]);
+      if (!shown) this.hasOlder.set(!this.active() && newest.length === MATCHES_PER_PAGE);
+      this.latest.update((latest) => latest ?? newest.find((m) => m.status === 'FINISHED')?.id ?? null);
+      this.error.set(null);
+    } catch (error) {
+      if (query !== this.query) return;
       this.error.set(errorKey(error));
     }
-    if (!this.destroyed) this.timer = setTimeout(() => this.refresh(), this.matches()?.some(isActive) ? 2000 : 10_000);
+    this.timer = setTimeout(() => this.refresh(query), this.active() ? 2000 : 10_000);
   }
 }

@@ -2,15 +2,25 @@ import { Component, computed, inject, input, type OnDestroy, type OnInit, signal
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, type Bot, type CupTie, errorKey, type ErrorKey, GAME_IMAGES, GAME_SLUGS, type Tournament } from '../api';
+import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
 /** Also used under /admin, where `manage` adds the administrator's controls. */
 @Component({
   selector: 'app-tournament',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Notice],
   template: `
     <div class="page">
-      @if (error(); as key) { <p class="error" role="alert">{{ t().errors[key] }}</p> }
+      @if (error(); as key) {
+        @if (tournament()) { <p class="error" role="alert">{{ t().errors[key] }}</p> }
+        @else {
+          <section class="card" role="alert">
+            <app-notice icon="search_off" [text]="t().errors[key]">
+              <a class="button" [routerLink]="manage() ? '/admin/tournaments' : '/tournaments'">{{ t().tournament.all }}</a>
+            </app-notice>
+          </section>
+        }
+      }
       @if (tournament(); as it) {
         <section class="card tournament-header">
           <img [src]="images[it.game]" alt="" />

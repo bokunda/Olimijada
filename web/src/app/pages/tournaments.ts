@@ -1,13 +1,14 @@
 import { Component, computed, inject, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api, errorKey, type ErrorKey, GAME_IMAGES, type TournamentSummary } from '../api';
+import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
 const isOpen = ({ status }: TournamentSummary) => status === 'REGISTRATION' || status === 'RUNNING';
 
 @Component({
   selector: 'app-tournaments',
-  imports: [RouterLink],
+  imports: [RouterLink, Notice],
   template: `
     <div class="page">
       <section class="card">
@@ -29,8 +30,9 @@ const isOpen = ({ status }: TournamentSummary) => status === 'REGISTRATION' || s
                 <a class="button accent" [routerLink]="['/tournaments', tournament.id]"
                   [attr.aria-label]="t().tournament.open + ' ' + tournament.name">{{ t().tournament.open }}</a>
               </li>
-            } @empty { <li>{{ t().tournament.none }}</li> }
+            }
           </ul>
+          @if (!listed().length) { <app-notice icon="event_busy" [text]="t().tournament.none" /> }
         }
       </section>
     </div>

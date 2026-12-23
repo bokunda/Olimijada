@@ -3,23 +3,27 @@ import { RouterLink } from '@angular/router';
 import { Api, errorKey, type ErrorKey, isActive, type Match } from '../api';
 import { I18n } from '../i18n/i18n';
 import { Board } from './board';
+import { Notice } from './notice';
 
 /** Waits for a match to be played, then replays it. */
 @Component({
   selector: 'app-match-player',
-  imports: [RouterLink, Board],
+  imports: [RouterLink, Board, Notice],
   template: `
-    @if (error(); as key) { <p class="error" role="alert">{{ t().errors[key] }}</p> }
+    @if (error(); as key) {
+      @if (match()) { <p class="error" role="alert">{{ t().errors[key] }}</p> }
+      @else { <section class="card" role="alert"><app-notice icon="search_off" [text]="t().errors[key]" /></section> }
+    }
     @if (match(); as m) {
       <div class="player">
-        <section class="card">
+        <section class="stage">
           <h1>{{ title() }}</h1>
           <p class="subtitle" aria-live="polite">{{ subtitle() }}</p>
           <div class="versus">
-            <span class="x">{{ m.botX.name }} <small>{{ m.botX.owner }}{{ rating(1) }}</small></span>
-            <span class="o">{{ m.botO.name }} <small>{{ m.botO.owner }}{{ rating(-1) }}</small></span>
+            <span><b class="x-mark">X</b> {{ m.botX.name }} <small>{{ m.botX.owner }}{{ rating(1) }}</small></span>
+            <span><b class="o-mark">O</b> {{ m.botO.name }} <small>{{ m.botO.owner }}{{ rating(-1) }}</small></span>
           </div>
-          <app-board [game]="m.game" [moves]="shown()" />
+          <div class="screen"><app-board [game]="m.game" [moves]="shown()" [animated]="animated()" /></div>
           @if (m.moves.length) {
             <div class="controls">
               <button class="button icon-button" (click)="goTo(step() - 1)" [disabled]="step() === 0" [attr.aria-label]="t().match.back">
@@ -33,6 +37,9 @@ import { Board } from './board';
               </button>
               <input type="range" min="0" [max]="m.moves.length" [value]="step()" (input)="goTo(+$any($event.target).value)"
                 [attr.aria-label]="t().match.position" />
+              <select [attr.aria-label]="t().match.speed" (change)="speed.set(+$any($event.target).value)">
+                @for (s of speeds; track s) { <option [value]="s" [selected]="s === speed()">{{ s }}×</option> }
+              </select>
             </div>
           }
           @if (m.tournament; as tournament) {
@@ -78,6 +85,10 @@ export class MatchPlayer implements OnDestroy {
   protected readonly error = signal<ErrorKey | null>(null);
   protected readonly step = signal(0);
   protected readonly playing = signal(false);
+  protected readonly speeds = [0.5, 1, 2, 4];
+  protected readonly speed = signal(1);
+  /** True when the last step was one move forward. */
+  protected readonly animated = signal(false);
   protected readonly shown = computed(() => this.match()?.moves.slice(0, this.step()) ?? []);
   protected readonly atEnd = computed(() => this.step() === this.match()?.moves.length);
 
@@ -135,6 +146,7 @@ export class MatchPlayer implements OnDestroy {
   protected goTo(step: number) {
     this.playing.set(false);
     clearTimeout(this.timer);
+    this.animated.set(step === this.step() + 1);
     this.step.set(step);
   }
 
@@ -147,10 +159,11 @@ export class MatchPlayer implements OnDestroy {
 
   private scheduleStep() {
     this.timer = setTimeout(() => {
+      this.animated.set(true);
       this.step.update((step) => step + 1);
       if (this.atEnd()) this.playing.set(false);
       else this.scheduleStep();
-    }, 700);
+    }, 700 / this.speed());
   }
 
   private async load(id: number) {

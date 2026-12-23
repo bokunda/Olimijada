@@ -24,6 +24,15 @@ class RegisterDto extends LoginDto {
   inviteCode: string;
 }
 
+class PasswordDto {
+  @IsString()
+  @Length(1, 100)
+  currentPassword: string;
+
+  @Length(10, 100, { message: 'PASSWORD_LENGTH' })
+  newPassword: string;
+}
+
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const sha256 = (text: string) => createHash('sha256').update(text).digest();
 // Compared even when the user does not exist, so response time does not reveal usernames.
@@ -71,8 +80,32 @@ export class AuthController {
     return { username, isAdmin };
   }
 
-  private async startSession({ id, username, isAdmin }: Session, response: Response) {
-    response.cookie(SESSION_COOKIE, await this.jwt.signAsync({ id }), {
+  /** Ends every other session and starts a new one here. */
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async changePassword(
+    @Body() dto: PasswordDto,
+    @CurrentUser() { id }: Session,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { passwordHash } = await this.db.user.findUniqueOrThrow({ where: { id } });
+    if (!passwordHash || !(await verifyPassword(dto.currentPassword, passwordHash))) {
+      throw new ApiError('WRONG_CURRENT_PASSWORD');
+    }
+    const user = await this.db.user.update({
+      where: { id },
+      data: { passwordHash: await hashPassword(dto.newPassword), sessionVersion: { increment: 1 } },
+    });
+    return this.startSession(user, response);
+  }
+
+  private async startSession(
+    { id, username, isAdmin, sessionVersion }: Session & { sessionVersion: number },
+    response: Response,
+  ) {
+    response.cookie(SESSION_COOKIE, await this.jwt.signAsync({ id, version: sessionVersion }), {
       httpOnly: true,
       sameSite: 'strict',
       secure: process.env.NODE_ENV === 'production',

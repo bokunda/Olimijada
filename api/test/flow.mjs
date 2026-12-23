@@ -60,6 +60,12 @@ await fails(guest('POST', '/auth/login', { ...accountA, password: 'wrong-passwor
 assert.equal((await client()('POST', '/auth/login', accountA)).status, 200);
 await fails(guest('POST', '/auth/login', { username: 'olimijada', password }), 401, 'WRONG_CREDENTIALS');
 
+// Examples are public
+const example = await fetch(`${BASE}/examples/CONNECT_FOUR/PYTHON`);
+assert.match(example.headers.get('content-disposition'), /attachment; filename="connect_four_careful.py"/);
+assert.equal(await example.text(), readFileSync('examples/connect_four_careful.py', 'utf8'));
+assert.equal((await fetch(`${BASE}/examples/CHESS/JS`)).status, 400);
+
 // Bots
 const addBot = async (k, language, code, game = 'TIC_TAC_TOE') =>
   (await k('POST', '/bots', { name: 'test bot', game, language, code })).body.id;
@@ -91,6 +97,12 @@ assert.deepEqual([againstSlow.winner, againstSlow.reason], ['X', 'TIMEOUT']);
 assert.ok(againstSlow.eloChange > 0);
 assert.deepEqual([againstItself.reason, againstItself.eloChange], ['DRAW', null]);
 assert.ok((await a('GET', '/matches?game=CONNECT_FOUR')).body.every((m) => m.game === 'CONNECT_FOUR'));
+const ids = async (query) => (await a('GET', `/matches?${query}`)).body.map((m) => m.id);
+const mine = [plain, againstSlow, againstItself].map((m) => m.id).sort((x, y) => y - x);
+assert.deepEqual(await ids('mine=true'), mine);
+assert.deepEqual(await ids(`mine=true&before=${mine[0]}`), mine.slice(1));
+assert.deepEqual(await ids('mine=true&active=true'), []);
+assert.equal((await a('GET', '/matches?before=x')).status, 400);
 
 // Only the owner can see a log
 assert.equal(againstSlow.logO, null);
@@ -169,6 +181,24 @@ await fails(guest('POST', '/auth/login', accountB), 403, 'ACCOUNT_BLOCKED');
 await fails(a('POST', '/matches', { botX: botA, botO: botB }), 404, 'BOT_NOT_FOUND');
 assert.equal((await ban(accountB, false)).status, 204);
 assert.equal((await b('GET', '/bots')).status, 200);
+
+// Passwords: a change ends the other sessions, a reset ends all of them
+const other = client();
+await other('POST', '/auth/login', accountB);
+const change = (currentPassword, newPassword) => b('POST', '/auth/password', { currentPassword, newPassword });
+await fails(change('wrong-password', 'new-' + password), 403, 'WRONG_CURRENT_PASSWORD');
+await fails(change(password, 'short'), 400, 'PASSWORD_LENGTH');
+assert.equal((await change(password, 'new-' + password)).status, 200);
+await fails(other('GET', '/bots'), 401, 'NOT_SIGNED_IN');
+assert.equal((await b('GET', '/bots')).status, 200);
+const reset = (k, { username }) =>
+  k('POST', `/admin/users/${users.find((user) => user.username === username).id}/reset-password`);
+await fails(reset(b, accountB), 403, 'ADMIN_ONLY');
+await fails(reset(a, accountA), 404, 'USER_NOT_FOUND');
+const { body: temporary } = await reset(a, accountB);
+await fails(b('GET', '/bots'), 401, 'NOT_SIGNED_IN');
+await fails(guest('POST', '/auth/login', { ...accountB, password: 'new-' + password }), 401, 'WRONG_CREDENTIALS');
+assert.equal((await b('POST', '/auth/login', { ...accountB, password: temporary.password })).status, 200);
 
 for (const id of [slow, botB, botB2]) assert.equal((await b('DELETE', `/bots/${id}`)).status, 204);
 assert.equal((await a('DELETE', `/bots/${botA}`)).status, 204);

@@ -3,13 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Api } from './api';
+import { Avatar } from './components/avatar';
 import { I18n, type Language } from './i18n/i18n';
 
 const isWide = () => matchMedia('(min-width: 900px)').matches;
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Avatar],
   template: `
     <header class="toolbar" [class.admin]="inAdmin()">
       <button class="menu-button" (click)="open.set(!open())" [attr.aria-label]="t().nav.menu" [attr.aria-expanded]="open()">
@@ -21,7 +22,7 @@ const isWide = () => matchMedia('(min-width: 900px)').matches;
         <option value="sr" [selected]="i18n.language() === 'sr'">SRB</option>
       </select>
       @if (api.user(); as user) {
-        <span class="username"><img src="/images/avatar.png" alt="" />{{ user.username }}</span>
+        <a class="username" routerLink="/account" [attr.aria-label]="t().nav.account + ': ' + user.username"><app-avatar [name]="user.username" /><span>{{ user.username }}</span></a>
         <button class="toolbar-button" (click)="logOut()">{{ t().nav.logOut }}</button>
       } @else if (api.user() === null) {
         <a class="toolbar-button" routerLink="/login">{{ t().nav.logIn }}</a>
@@ -73,7 +74,7 @@ export class App {
       { path: '/matches', icon: 'play_circle_filled', label: nav.tv, exact: false },
       { path: '/games', icon: 'videogame_asset', label: nav.games, exact: false },
       { path: '/tournaments', icon: 'developer_mode', label: nav.tournaments, exact: false },
-      { path: '/leaderboard', icon: 'group_add', label: nav.leaderboard, exact: false },
+      { path: '/leaderboard', icon: 'leaderboard', label: nav.leaderboard, exact: false },
       { path: '/faq', icon: 'find_in_page', label: nav.faq, exact: false },
       ...(this.api.user()?.isAdmin ? [{ path: '/admin', icon: 'security', label: nav.admin, exact: false }] : []),
     ];

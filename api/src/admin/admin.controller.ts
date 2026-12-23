@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { IsBoolean } from 'class-validator';
+import { randomBytes } from 'node:crypto';
 import { ApiError } from '../api-error.js';
+import { hashPassword } from '../auth/password.js';
 import { AdminGuard, SessionGuard } from '../auth/session.guard.js';
 import { DbService } from '../db/db.service.js';
 
@@ -35,5 +37,18 @@ export class AdminController {
   async ban(@Param('id', ParseIntPipe) id: number, @Body() { isBanned }: BanDto) {
     const { count } = await this.db.user.updateMany({ where: { id, isAdmin: false, ...realUsers }, data: { isBanned } });
     if (!count) throw new ApiError('USER_NOT_FOUND');
+  }
+
+  /** The new password is shown to the administrator once and ends all of the user's sessions. */
+  @Post('users/:id/reset-password')
+  @HttpCode(200)
+  async resetPassword(@Param('id', ParseIntPipe) id: number) {
+    const password = randomBytes(9).toString('base64url');
+    const { count } = await this.db.user.updateMany({
+      where: { id, isAdmin: false, ...realUsers },
+      data: { passwordHash: await hashPassword(password), sessionVersion: { increment: 1 } },
+    });
+    if (!count) throw new ApiError('USER_NOT_FOUND');
+    return { password };
   }
 }

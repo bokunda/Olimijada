@@ -28,11 +28,11 @@ export class SessionGuard implements CanActivate {
       ?.split('; ')
       .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
       ?.slice(SESSION_COOKIE.length + 1);
-    const payload = await this.jwt.verifyAsync<{ id: number }>(token ?? '').catch(() => null);
+    const payload = await this.jwt.verifyAsync<{ id: number; version?: number }>(token ?? '').catch(() => null);
     const user =
       payload &&
       (await this.db.user.findUnique({
-        where: { id: payload.id, isBanned: false },
+        where: { id: payload.id, isBanned: false, sessionVersion: payload.version ?? 0 },
         select: { id: true, username: true, isAdmin: true },
       }));
     if (!user) throw new ApiError('NOT_SIGNED_IN');

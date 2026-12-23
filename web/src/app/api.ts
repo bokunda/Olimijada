@@ -28,6 +28,9 @@ export interface Bot {
   game: Game;
   language: Language;
   elo: number;
+  wins: number;
+  draws: number;
+  losses: number;
   owner: string;
   mine: boolean;
 }
@@ -48,28 +51,29 @@ export interface MatchSummary {
   createdAt: string;
   botX: MatchBot;
   botO: MatchBot;
+  tournament: { id: number; name: string } | null;
+}
+
+/** The API returns at most this many matches at once. */
+export const MATCHES_PER_PAGE = 30;
+
+export interface MatchFilter {
+  active: boolean;
+  mine?: boolean;
+  game?: Game;
+  before?: number;
 }
 
 export interface Match extends MatchSummary {
   reason: keyof Dictionary['match']['reasons'] | null;
   reasonDetail: string | null;
-  tournament: { id: number; name: string } | null;
   eloChange: number | null;
   moves: { mark: Mark; cell: number; ms: number }[];
   logX: string | null;
   logO: string | null;
 }
 
-export interface RankedBot {
-  id: number;
-  name: string;
-  elo: number;
-  wins: number;
-  draws: number;
-  losses: number;
-  owner: string;
-  mine: boolean;
-}
+export type RankedBot = Omit<Bot, 'game' | 'language'>;
 
 export type TournamentFormat = 'LEAGUE' | 'CUP';
 export type TournamentStatus = 'REGISTRATION' | 'RUNNING' | 'FINISHED' | 'CANCELLED';
@@ -173,6 +177,10 @@ export class Api {
     this.user.set(null);
   }
 
+  async changePassword(currentPassword: string, newPassword: string) {
+    this.user.set(await this.wait(this.http.post<User>('/api/auth/password', { currentPassword, newPassword })));
+  }
+
   stats = () => this.wait(this.http.get<Stats>('/api/stats'));
 
   bots = () => this.wait(this.http.get<Bot[]>('/api/bots'));
@@ -180,7 +188,12 @@ export class Api {
     this.wait(this.http.post<{ id: number }>('/api/bots', bot));
   deleteBot = (id: number) => this.wait(this.http.delete(`/api/bots/${id}`));
 
-  matches = () => this.wait(this.http.get<MatchSummary[]>('/api/matches'));
+  matches = ({ active, mine = false, game, before }: MatchFilter) =>
+    this.wait(
+      this.http.get<MatchSummary[]>('/api/matches', {
+        params: { active, mine, ...(game && { game }), ...(before && { before }) },
+      }),
+    );
   match = (id: number) => this.wait(this.http.get<Match>(`/api/matches/${id}`));
   playMatch = (botX: number, botO: number) =>
     this.wait(this.http.post<{ id: number }>('/api/matches', { botX, botO }));
@@ -201,6 +214,9 @@ export class Api {
   users = () => this.wait(this.http.get<AdminUser[]>('/api/admin/users'));
   setBanned = (id: number, isBanned: boolean) =>
     this.wait(this.http.post(`/api/admin/users/${id}/ban`, { isBanned }));
+
+  resetPassword = (id: number) =>
+    this.wait(this.http.post<{ password: string }>(`/api/admin/users/${id}/reset-password`, {}));
 
   private wait<T>(request: Observable<T>) {
     return firstValueFrom(request);

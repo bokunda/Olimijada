@@ -32,6 +32,8 @@ Signing up requires the `INVITE_CODE` from `api/.env`.
 
 Administrators create, start and cancel tournaments and block users at http://localhost:4200/admin. The link is in the menu, but only administrators see it. To make someone an administrator, sign up first, then run `npm run admin -- username` in `api/`.
 
+If a user forgets their password, an administrator can give them a new one under Users. It is shown once and ends all of their sessions. Users change their own password by clicking their name in the header. Administrators cannot reset each other's passwords.
+
 ## Languages
 
 The interface texts are in [`web/src/app/i18n`](web/src/app/i18n). English is the default and defines the keys, so the build fails if a Serbian translation is missing. The API returns error codes, which the web application translates.

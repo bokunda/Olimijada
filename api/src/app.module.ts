@@ -8,6 +8,7 @@ import { BotsController } from './bots/bots.controller.js';
 import { config } from './config.js';
 import { DbService } from './db/db.service.js';
 import { ExamplesService } from './db/examples.service.js';
+import { ExamplesController } from './examples/examples.controller.js';
 import { LeaderboardController } from './leaderboard/leaderboard.controller.js';
 import { MatchRunnerService } from './matches/match-runner.service.js';
 import { MatchesController } from './matches/matches.controller.js';
@@ -22,7 +23,7 @@ import { TournamentsService } from './tournaments/tournaments.service.js';
   ],
   controllers: [
     AuthController, BotsController, MatchesController, TournamentsController, LeaderboardController, StatsController,
-    AdminController,
+    AdminController, ExamplesController,
   ],
   providers: [
     DbService, ExamplesService, TournamentsService, MatchRunnerService,

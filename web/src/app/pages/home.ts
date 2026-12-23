@@ -1,15 +1,17 @@
 import { Component, computed, inject, type OnDestroy, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Api, GAME_IMAGES, type Stats } from '../api';
+import { Api, type Bot, GAME_IMAGES, GAME_SLUGS, type MatchSummary, type Stats } from '../api';
+import { MatchList } from '../components/match-list';
+import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [RouterLink, MatchList, Notice],
   template: `
     <div class="page">
       @let slide = slides()[index() % slides().length];
-      <section class="carousel" aria-roledescription="carousel" aria-label="Olimijada" [style.background-image]="'url(/images/slides/' + slide.image + '.jpg)'"
+      <section class="carousel" [class.compact]="api.user()" aria-roledescription="carousel" aria-label="Olimijada" [style.background-image]="'url(/images/slides/' + slide.image + '.jpg)'"
         (mouseenter)="paused = true" (mouseleave)="paused = false" (focusin)="paused = true" (focusout)="paused = false">
         <h1 [style.background-color]="slide.color">{{ slide.title }}</h1>
         <p>{{ slide.text }}</p>
@@ -19,6 +21,41 @@ import { I18n } from '../i18n/i18n';
         <button class="next" (click)="move(1)" [attr.aria-label]="t().home.next"><span class="icon">keyboard_arrow_right</span></button>
       </section>
 
+      @if (api.user(); as user) {
+        <h1 class="hello">{{ t().home.hello(user.username) }}</h1>
+        <div class="two-columns">
+          <section class="card">
+            <h2>{{ t().home.myBots }}</h2>
+            @if (bots(); as mine) {
+              @if (mine.length) {
+                <ul class="rows bot-rows">
+                  @for (bot of mine; track bot.id) {
+                    <li>
+                      <a [routerLink]="['/games', slugs[bot.game]]">
+                        <img [src]="images[bot.game]" [alt]="t().games[bot.game]" />
+                        <span>{{ bot.name }}<small>{{ t().home.record(bot.wins, bot.draws, bot.losses) }}</small></span>
+                        <b>ELO {{ bot.elo }}</b>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <app-notice icon="smart_toy" [text]="t().home.noBots"><a class="button" routerLink="/games">{{ t().home.firstBot }}</a></app-notice>
+              }
+            }
+          </section>
+          <section class="card">
+            <h2>{{ t().home.myMatches }}</h2>
+            @if (matches(); as mine) {
+              @if (mine.length) {
+                <app-match-list class="narrow-list" [matches]="mine" />
+                <p><a routerLink="/matches">{{ t().home.allMatches }}</a></p>
+              } @else { <app-notice icon="live_tv" [text]="t().home.noMatches" /> }
+            }
+          </section>
+        </div>
+      }
+
       @if (stats(); as s) {
         <div class="counters">
           <a class="card" routerLink="/leaderboard">{{ t().home.users }}: {{ s.users }}</a>
@@ -27,14 +64,16 @@ import { I18n } from '../i18n/i18n';
         </div>
       }
 
-      <div class="home-cards">
-        <section class="card">
-          <header class="card-header"><img src="/images/info.png" alt="" /><div>Olimijada<small>{{ t().home.about }}</small></div></header>
-          <img class="card-image" src="/images/about.jpg" alt="" />
-          <h2>{{ t().home.aboutTitle }}</h2>
-          <p>{{ t().home.aboutText }}</p>
-          <p><a routerLink="/faq">{{ t().home.howToStart }}</a></p>
-        </section>
+      <div class="home-cards" [class.two-columns]="api.user()">
+        @if (!api.user()) {
+          <section class="card">
+            <header class="card-header"><img src="/images/info.png" alt="" /><div>Olimijada<small>{{ t().home.about }}</small></div></header>
+            <img class="card-image" src="/images/about.jpg" alt="" />
+            <h2>{{ t().home.aboutTitle }}</h2>
+            <p>{{ t().home.aboutText }}</p>
+            <p><a routerLink="/faq">{{ t().home.howToStart }}</a></p>
+          </section>
+        }
 
         <section class="card">
           <header class="card-header"><img src="/images/trophy.png" alt="" /><div>{{ t().nav.tournaments }}<small>{{ t().home.active }}</small></div></header>
@@ -56,9 +95,12 @@ import { I18n } from '../i18n/i18n';
   `,
 })
 export class HomePage implements OnInit, OnDestroy {
-  private readonly api = inject(Api);
+  protected readonly api = inject(Api);
   protected readonly t = inject(I18n).t;
   protected readonly images = GAME_IMAGES;
+  protected readonly slugs = GAME_SLUGS;
+  protected readonly bots = signal<Bot[] | null>(null);
+  protected readonly matches = signal<MatchSummary[] | null>(null);
   protected readonly stats = signal<Stats | null>(null);
   protected readonly index = signal(0);
   protected paused = false;
@@ -76,12 +118,15 @@ export class HomePage implements OnInit, OnDestroy {
     ];
   });
 
-  async ngOnInit() {
+  ngOnInit() {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.timer = setInterval(() => !this.paused && this.move(1), 7000);
     }
-    // Without the numbers the page is still useful, so an error only leaves them out.
-    this.stats.set(await this.api.stats().catch(() => null));
+    // Every part is useful without the others, so an error only leaves that part out.
+    void this.api.stats().then((stats) => this.stats.set(stats), () => {});
+    if (!this.api.user()) return;
+    void this.api.bots().then((bots) => this.bots.set(bots.filter((bot) => bot.mine).sort((a, b) => b.elo - a.elo)), () => {});
+    void this.api.matches({ active: false, mine: true }).then((matches) => this.matches.set(matches.slice(0, 5)), () => {});
   }
 
   ngOnDestroy() {

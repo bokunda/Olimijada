@@ -10,6 +10,7 @@ import { I18n } from '../i18n/i18n';
   template: `
     <section class="card login">
       <h1>{{ t().login.welcome }}</h1>
+      @if (ended()) { <p class="error" role="alert">{{ t().login.ended }}</p> }
       <div class="tabs">
         <button (click)="show(false)" [attr.aria-pressed]="!signingUp()">{{ t().login.logIn }}</button>
         <button (click)="show(true)" [attr.aria-pressed]="signingUp()">{{ t().login.signUp }}</button>
@@ -36,6 +37,8 @@ import { I18n } from '../i18n/i18n';
 })
 export class LoginPage {
   readonly returnTo = input<string>();
+  /** Set when the user was logged out because the session ended. */
+  readonly ended = input<string>();
 
   private readonly api = inject(Api);
   private readonly router = inject(Router);

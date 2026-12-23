@@ -1,11 +1,12 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { Api, errorKey, type ErrorKey, gameFromSlug, type RankedBot } from '../api';
 import { GameTabs } from '../components/game-tabs';
+import { Notice } from '../components/notice';
 import { I18n } from '../i18n/i18n';
 
 @Component({
   selector: 'app-leaderboard',
-  imports: [GameTabs],
+  imports: [GameTabs, Notice],
   template: `
     <div class="page">
       <section class="card">
@@ -36,7 +37,7 @@ import { I18n } from '../i18n/i18n';
                 </tbody>
               </table>
             </div>
-          } @else { <p>{{ t().leaderboard.empty }}</p> }
+          } @else { <app-notice icon="leaderboard" [text]="t().leaderboard.empty" /> }
           <p><small>{{ t().leaderboard.note }}</small></p>
         </section>
       }

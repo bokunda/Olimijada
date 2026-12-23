@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseEnumPipe, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseBoolPipe, ParseEnumPipe, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { IsInt } from 'class-validator';
 import { ApiError } from '../api-error.js';
 import { CurrentUser, type Session, SessionGuard } from '../auth/session.guard.js';
@@ -30,12 +30,27 @@ export class MatchesController {
     private readonly runner: MatchRunnerService,
   ) {}
 
+  /** Finished matches newest first; active ones in the order they will be played. Older pages: before = last id. */
   @Get()
-  async latest(@Query('game', new ParseEnumPipe(Game, { optional: true })) game?: Game) {
+  async list(
+    @CurrentUser() me: Session,
+    @Query('game', new ParseEnumPipe(Game, { optional: true })) game?: Game,
+    @Query('mine', new ParseBoolPipe({ optional: true })) mine?: boolean,
+    @Query('active', new ParseBoolPipe({ optional: true })) active?: boolean,
+    @Query('before', new ParseIntPipe({ optional: true })) before?: number,
+  ) {
     const matches = await this.db.match.findMany({
-      where: { game },
-      select: { id: true, game: true, status: true, winner: true, createdAt: true, botX: bot, botO: bot },
-      orderBy: { id: 'desc' },
+      where: {
+        game,
+        status: { in: active ? ['QUEUED', 'RUNNING'] : ['FINISHED', 'FAILED'] },
+        id: { lt: before },
+        OR: mine ? [{ botX: { ownerId: me.id } }, { botO: { ownerId: me.id } }] : undefined,
+      },
+      select: {
+        id: true, game: true, status: true, winner: true, createdAt: true, botX: bot, botO: bot,
+        tournament: { select: { id: true, name: true } },
+      },
+      orderBy: active ? [{ status: 'desc' }, { id: 'asc' }] : { id: 'desc' },
       take: 30,
     });
     return matches.map((m) => ({ ...m, botX: toView(m.botX), botO: toView(m.botO) }));

@@ -11,16 +11,23 @@ const CELL = 100;
 @Component({
   selector: 'app-board',
   template: `
-    <svg [attr.viewBox]="'0 0 ' + width() + ' ' + height()" role="img" [attr.aria-label]="description()">
+    <svg [class.animated]="animated()" [attr.viewBox]="'0 0 ' + width() + ' ' + height()" role="img" [attr.aria-label]="description()">
       @if (game() === 'TIC_TAC_TOE') {
+        @if (last() !== null) { <rect x="-50" y="-50" width="100" height="100" [attr.transform]="position(last()!)" class="last-cell" /> }
         <path [attr.d]="grid()" class="grid" />
       }
       @for (mark of cells(); track $index) {
         <g [attr.transform]="position($index)">
           @if (game() === 'CONNECT_FOUR') {
-            <circle r="42" [attr.class]="mark ?? 'empty'" />
+            <circle r="42" class="empty" />
+            @if (mark) {
+              <g [class.dropped]="$index === last()" [style.--from.px]="dropFrom($index)">
+                <circle r="42" [attr.class]="mark" />
+                @if ($index === last()) { <circle r="26" class="last-disc" /> }
+              </g>
+            }
           } @else if (mark) {
-            <image [attr.href]="mark === 'X' ? '/images/games/x.png' : '/images/games/o.png'" x="-85" y="-85" width="170" height="170" />
+            <image [attr.href]="mark === 'X' ? '/images/games/x.png' : '/images/games/o.png'" x="-85" y="-85" width="170" height="170" [class.placed]="$index === last()" />
           }
         </g>
       }
@@ -35,12 +42,24 @@ const CELL = 100;
     .empty { fill: #d5d5d5; }
     .X { fill: #0072bc; }
     .O { fill: #ff2121; }
+    .last-cell { fill: #fff3c4; }
+    .last-disc { fill: none; stroke: #fff; stroke-width: 6; }
+    @media (prefers-reduced-motion: no-preference) {
+      .animated .dropped { animation: drop 0.32s ease-in; }
+      .animated .win { animation: appear 0.2s 0.32s backwards; }
+      .animated .placed { animation: place 0.2s ease-out; }
+    }
+    @keyframes drop { from { transform: translateY(var(--from)); } }
+    @keyframes appear { from { opacity: 0; } }
+    @keyframes place { from { transform: scale(0.4); opacity: 0; } }
     .win { stroke: #212121; stroke-width: 7; stroke-linecap: round; }
   `,
 })
 export class Board {
   readonly game = input.required<Game>();
   readonly moves = input.required<{ mark: Mark; cell: number }[]>();
+  /** Animates the last move. Off when going back or jumping. */
+  readonly animated = input(false);
   private readonly t = inject(I18n).t;
 
   private readonly shape = computed(() => SHAPES[this.game()]);
@@ -52,6 +71,8 @@ export class Board {
     for (const { mark, cell } of this.moves()) cells[cell] = mark;
     return cells;
   });
+
+  protected readonly last = computed(() => this.moves().at(-1)?.cell ?? null);
 
   protected readonly grid = computed(() => {
     let d = '';
@@ -81,6 +102,11 @@ export class Board {
     const { board, emptyBoard, onCell } = this.t().match;
     return board(this.moves().map((move) => onCell(move.mark, move.cell)).join(', ') || emptyBoard);
   });
+
+  /** Discs fall from just above the board. */
+  protected dropFrom(cell: number) {
+    return -(Math.floor(cell / this.shape().columns) + 1) * CELL;
+  }
 
   protected position(cell: number) {
     const { x, y } = this.centre(cell);

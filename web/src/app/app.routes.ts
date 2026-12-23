@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
-import { type CanActivateFn, Router, type Routes } from '@angular/router';
+import { type CanActivateFn, Router, type Routes, type UrlMatcher } from '@angular/router';
 import { Api } from './api';
+import { AccountPage } from './pages/account';
 import { FaqPage } from './pages/faq';
 import { GamesPage } from './pages/games';
 import { HomePage } from './pages/home';
@@ -22,8 +23,20 @@ const admin: CanActivateFn = async (_, state) => {
   return user.isAdmin || router.createUrlTree(['/']);
 };
 
+/** Both the list and one match, so that the list stays as it is when another match is chosen. */
+const matches: UrlMatcher = (segments) => {
+  if (segments[0]?.path !== 'matches' || segments.length > 2) return null;
+  return segments[1] ? { consumed: segments, posParams: { id: segments[1] } } : { consumed: segments };
+};
+
+/** Lets the home page know at once whether to greet a guest or a user. */
+const sessionChecked: CanActivateFn = async () => {
+  await inject(Api).checkSession();
+  return true;
+};
+
 export const routes: Routes = [
-  { path: '', component: HomePage },
+  { path: '', pathMatch: 'full', component: HomePage, canActivate: [sessionChecked] },
   { path: 'login', component: LoginPage },
   { path: 'games', component: GamesPage },
   { path: 'games/:game', component: GamesPage },
@@ -32,8 +45,8 @@ export const routes: Routes = [
     path: '',
     canActivate: [signedIn],
     children: [
-      { path: 'matches', component: MatchesPage },
-      { path: 'matches/:id', component: MatchesPage },
+      { matcher: matches, component: MatchesPage },
+      { path: 'account', component: AccountPage },
       { path: 'tournaments', component: TournamentsPage },
       { path: 'tournaments/:id', component: TournamentPage },
       { path: 'leaderboard', component: LeaderboardPage },

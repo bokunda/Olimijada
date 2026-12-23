@@ -42,8 +42,7 @@ pre { overflow: auto; margin: 0 0 12px; padding: 12px; background: #f5f5f5; font
 .admin-tag { margin-left: 3px; padding: 0 2px; background: yellow; color: #000; font-size: 12px; }
 .toolbar-button, .language { height: 44px; padding: 0 10px; border: 0; background: none; color: #fff; font: 700 14px/44px Roboto, sans-serif; text-decoration: none; text-shadow: 0 0 4px #000; white-space: nowrap; cursor: pointer; }
 .language option { color: #212121; }
-.username { display: flex; align-items: center; gap: 8px; text-shadow: 0 0 4px #000; }
-.username img { width: 32px; height: 32px; border-radius: 50%; }
+.username { display: flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; color: #fff; text-decoration: none; text-shadow: 0 0 4px #000; }
 
 /* Sidebar */
 .shell { display: flex; align-items: flex-start; }
@@ -62,6 +61,9 @@ main { flex: 1; }
 .centered { text-align: center; }
 .centered > p { max-width: 70ch; margin-inline: auto; }
 .two-columns { display: grid; gap: 18px; align-items: start; }
+/* Password shown to the administrator */
+.success { margin: 12px 0; padding: 10px 14px; background: #e8f5e9; color: #1b5e20; }
+.success code { user-select: all; font-size: 16px; font-weight: 700; }
 .error { margin: 12px 0; padding: 10px 14px; background: #fbe9e7; color: #9c2a05; }
 .button { display: inline-block; min-height: 44px; padding: 10px 16px; border: 0; border-radius: 2px; background: var(--blue); box-shadow: var(--shadow); color: #fff; font: 500 14px/24px Roboto, sans-serif; text-decoration: none; cursor: pointer; }
 .button:hover { filter: brightness(0.92); }
@@ -103,19 +105,41 @@ tbody tr:hover { background: #eee; }
 .medal { display: block; width: 32px; }
 .rows li { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-bottom: 1px solid var(--line); }
 .match-list li { padding: 0; }
-.match-list a { display: grid; grid-template-columns: 32px 1fr 1fr auto; gap: 12px; align-items: center; min-height: 48px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
-.match-list.plain a { grid-template-columns: 1fr 1fr auto; }
+.match-list a { display: grid; grid-template-columns: 32px 1fr 92px 1fr 120px; gap: 12px; align-items: center; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.match-list.plain a { grid-template-columns: 1fr 1fr auto; min-height: 48px; }
 .match-list a:hover { background: #eee; }
 .match-list [aria-current] { background: #e3f2fd; }
 .match-list img { width: 32px; height: 32px; border-radius: 50%; }
 .match-list a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-list a small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .match-list .winner { font-weight: 700; }
-.match-list .result { color: var(--muted); }
+.match-list .score { font-weight: 700; text-align: center; }
+.match-list .result, .match-list .meta { color: var(--muted); }
+.match-list .meta { font-size: 13px; text-align: right; }
+.match-list .won { color: #1b5e20; }
+.match-list .lost { color: #9c2a05; }
+/* No room for the time and the tournament */
+.narrow-list .match-list a { grid-template-columns: 32px 1fr 76px 1fr; gap: 8px; }
+.narrow-list .meta { display: none; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 8px; }
+.filters select { width: 200px; }
+.filters label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.more { margin-top: 16px; text-align: center; }
 
 /* Home */
 .carousel { position: relative; display: flex; min-height: 300px; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px 64px; background: center / cover; text-align: center; }
 .carousel h1 { min-width: 256px; margin: 0; padding: 4px 16px; font-size: 30px; font-weight: 700; }
 .carousel p { max-width: 700px; margin: 0; padding: 14px 18px; background: #ffffffc4; font-size: 17px; font-weight: 700; }
+/* Shorter for signed-in users, who have their own content below */
+.carousel.compact { min-height: 180px; gap: 10px; padding-block: 14px; }
+.carousel.compact h1 { font-size: 22px; }
+.carousel.compact p { padding: 8px 14px; font-size: 15px; }
+.carousel.compact > img { left: 76px; width: 80px; }
+.hello { margin: 4px 0 -4px; }
+.bot-rows a { display: grid; flex: 1; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 8px 0; color: inherit; text-decoration: none; }
+.bot-rows a:hover { background: #eee; }
+.bot-rows img { width: 40px; height: 40px; border-radius: 50%; }
+.bot-rows small { display: block; }
 .carousel .button { color: #000; }
 .carousel > img { position: absolute; bottom: 14px; left: 30px; width: 110px; }
 .carousel button { position: absolute; top: calc(50% - 24px); display: grid; width: 48px; height: 48px; place-items: center; border: 0; border-radius: 50%; background: #424242cc; color: #fff; cursor: pointer; }
@@ -139,19 +163,41 @@ a.card:hover { background: #e0e0e0; }
 .game-tabs a:hover { background: #5cc8f7; }
 .game-tabs [aria-current] { box-shadow: 0 0 0 3px var(--blue); }
 .game-tabs img { width: 64px; height: 64px; border-radius: 50%; }
-.upload { display: inline-flex; width: 128px; height: 128px; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 50%; background: #546e7a; box-shadow: var(--raised); color: #fff; cursor: pointer; transition: transform 0.3s; }
+.rules { margin-top: 18px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 18px; align-items: start; }
+.steps h2 { display: flex; align-items: center; gap: 10px; }
+.steps h3 { margin: 18px 0 4px; }
+.step { display: grid; flex: none; width: 32px; height: 32px; place-items: center; border-radius: 50%; background: #ffaa4b; color: #000; font-size: 16px; font-weight: 700; }
+.opponents { max-height: 220px; overflow: auto; padding-right: 14px; border-bottom: 1px solid #757575; }
+.opponents label { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; color: inherit; font-size: 15px; cursor: pointer; }
+.opponents label:hover { background: #eee; }
+.opponents label > span { flex: 1; }
+.opponents p { margin: 12px 0; }
+input[type='radio'], input[type='checkbox'] { flex: none; width: 20px; min-height: 20px; margin: 0; accent-color: var(--blue); }
+.upload { display: flex; margin: 0 auto; width: 128px; height: 128px; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 50%; background: #546e7a; box-shadow: var(--raised); color: #fff; cursor: pointer; transition: transform 0.3s; }
 .upload:hover { transform: scale(1.06); }
 .upload:focus-within { outline: 3px solid #ffa000; outline-offset: 2px; }
 .upload input { position: absolute; width: 1px; min-height: 0; height: 1px; opacity: 0; }
 
 /* Match */
 .player { display: grid; gap: 18px; align-items: start; }
-.player h1, .subtitle { text-align: center; }
-.versus { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: 17px; font-weight: 700; }
+/* The TV set: a dark frame around a white screen */
+.stage { padding: 20px; border-radius: 6px; background: linear-gradient(#1b2137b8, #1b2137b8), url('/images/header.jpg'); box-shadow: var(--raised); color: #fff; }
+.stage > * { max-width: 560px; margin-inline: auto; }
+.stage h1, .stage .subtitle { text-align: center; text-shadow: 0 0 6px #000; }
+.stage h1 { margin-bottom: 4px; }
+.stage small { color: #dfe6ea; }
+.stage a { color: #90caf9; }
+.stage p:last-child { margin-bottom: 0; text-align: center; }
+.screen { padding: 14px; border: 6px solid #0b0f1d; border-radius: 14px; background: #fff; }
+.versus { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding: 8px 12px; border-radius: 4px; background: #0b0f1dd9; font-size: 17px; font-weight: 700; }
 .versus small { display: block; }
-.versus .o { text-align: right; }
-.player app-board { display: block; max-width: 520px; margin: 0 auto 16px; }
-.controls { display: flex; gap: 8px; margin-bottom: 12px; }
+.versus > :last-child { text-align: right; }
+.x-mark, .o-mark { padding: 0 7px; border-radius: 3px; background: #0072bc; }
+.o-mark { background: #d50000; }
+.controls { display: flex; gap: 8px; margin-top: 14px; padding: 8px; border-radius: 4px; background: #0b0f1dd9; }
+.controls input { background: none; }
+.controls select { flex: none; width: 64px; border-color: #90a4ae; background: #0b0f1d; color: #fff; }
 .moves { max-height: 420px; overflow: auto; margin-bottom: 16px; }
 .moves button { width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .moves [aria-current] { background: #e3f2fd; }
@@ -177,7 +223,7 @@ a.card:hover { background: #e0e0e0; }
 
 @media (min-width: 900px) {
   .two-columns, .tournament-list { grid-template-columns: 1fr 1fr; }
-  .home-cards { grid-template-columns: 1.4fr 1fr 1fr; }
+  .home-cards:not(.two-columns) { grid-template-columns: 1.4fr 1fr 1fr; }
   .player { grid-template-columns: 1fr 300px; }
   .inline-form { grid-template-columns: 2fr 1fr 2fr auto; }
 }
@@ -187,12 +233,21 @@ a.card:hover { background: #e0e0e0; }
   .page { padding: 16px; }
 }
 @media (max-width: 599px) {
+  .match-list:not(.plain) a, .narrow-list .match-list a { grid-template-columns: 32px 1fr 64px 1fr; gap: 6px; }
+  .match-list .meta { display: flex; grid-column: 1 / -1; gap: 12px; justify-content: space-between; }
+  .match-list .meta small { display: inline; }
+  .narrow-list .match-list .meta { display: none; }
+  .stage { padding: 12px; }
+  .screen { padding: 8px; }
   .toolbar { padding: 0 8px; }
-  .username { font-size: 0; gap: 0; }
+  .username { justify-content: center; }
+  .username > span { display: none; }
+  .toolbar { gap: 2px; }
   .card { padding: 16px; }
   .card-image { width: calc(100% + 32px); margin-inline: -16px; }
   .carousel { padding: 24px 16px 92px; }
-  .carousel > img { left: calc(50% - 32px); width: 64px; }
+  .carousel > img, .carousel.compact > img { left: calc(50% - 32px); width: 64px; }
+  .carousel.compact { padding-bottom: 92px; }
   .carousel button { top: auto; bottom: 20px; }
   .carousel h1 { min-width: 0; }
   .login { margin-block: 32px; }
