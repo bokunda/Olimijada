@@ -4,65 +4,65 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { GreskaBota, type Igrac } from '../igra/mec.js';
-import type { ImeIgre, Tabla, Znak } from '../igra/igra.js';
+import type { Board, GameName, Mark } from '../game/game.js';
+import { BotError, type Player } from '../game/match.js';
 
-const pokreni = promisify(execFile);
-const OZNAKA = 'olimijada.bot=1';
+const run = promisify(execFile);
+const LABEL = 'olimijada.bot=1';
 
-const JEZICI = {
-  JS: { slika: 'node:24-alpine', fajl: 'bot.js', komanda: ['node', '--max-old-space-size=48', '/bot/bot.js'] },
-  PYTHON: { slika: 'python:3.13-alpine', fajl: 'bot.py', komanda: ['python', '-I', '-u', '/bot/bot.py'] },
+const LANGUAGES = {
+  JS: { image: 'node:24-alpine', file: 'bot.js', command: ['node', '--max-old-space-size=48', '/bot/bot.js'] },
+  PYTHON: { image: 'python:3.13-alpine', file: 'bot.py', command: ['python', '-I', '-u', '/bot/bot.py'] },
 } as const;
 
-export type JezikBota = keyof typeof JEZICI;
+export type BotLanguage = keyof typeof LANGUAGES;
 
-const PRVI_POTEZ_MS = 8000; // ukljucuje podizanje kontejnera
-const POTEZ_MS = 1000;
-const MAX_IZLAZ = 1024;
-const MAX_DNEVNIK = 4000;
+const FIRST_MOVE_MS = 8000; // includes starting the container
+const MOVE_MS = 1000;
+const MAX_OUTPUT = 1024;
+const MAX_LOG = 4000;
 
-/** Baca gresku ako Docker ne radi ili nedostaje neka slika. */
-export async function proveriDocker(): Promise<void> {
-  const slike = Object.values(JEZICI).map((j) => j.slika);
-  await pokreni('docker', ['image', 'inspect', '--format', 'ok', ...slike], { timeout: 15000 });
+/** Throws if Docker is not running or an image is missing. */
+export async function checkDocker(): Promise<void> {
+  const images = Object.values(LANGUAGES).map((language) => language.image);
+  await run('docker', ['image', 'inspect', '--format', 'ok', ...images], { timeout: 15000 });
 }
 
-/** Uklanja kontejnere preostale posle pada servera. */
-export async function ocistiKontejnere(): Promise<void> {
-  const { stdout } = await pokreni('docker', ['ps', '-aq', '--filter', `label=${OZNAKA}`], { timeout: 15000 });
+/** Removes containers left behind by a server crash. */
+export async function removeLeftovers(): Promise<void> {
+  const { stdout } = await run('docker', ['ps', '-aq', '--filter', `label=${LABEL}`], { timeout: 15000 });
   const ids = stdout.split(/\s+/).filter(Boolean);
-  if (ids.length) await pokreni('docker', ['rm', '-f', ...ids], { timeout: 30000 });
+  if (ids.length) await run('docker', ['rm', '-f', ...ids], { timeout: 30000 });
 }
 
-/** Jedan bot u jednom mecu: proces u kontejneru, jedan red JSON-a po potezu. */
-export class DockerBot implements Igrac {
-  dnevnik = '';
+/** One bot in one match: a process in a container, one line of JSON per move. */
+export class DockerBot implements Player {
+  log = '';
 
-  private readonly ime = `olimijada-bot-${randomUUID()}`;
+  private readonly container = `olimijada-bot-${randomUUID()}`;
   private folder?: string;
-  private proces?: ChildProcessWithoutNullStreams;
-  private izlaz = '';
-  private izasao?: number | null;
-  private kvar?: Error;
-  private prviPotez = true;
-  private probudi?: () => void;
+  private process?: ChildProcessWithoutNullStreams;
+  private output = '';
+  private exitCode?: number | null;
+  private failure?: Error;
+  private firstMove = true;
+  private wake?: () => void;
 
   constructor(
-    private readonly igra: ImeIgre,
-    private readonly jezik: JezikBota,
-    private readonly kod: string,
+    private readonly game: GameName,
+    private readonly language: BotLanguage,
+    private readonly code: string,
   ) {}
 
-  async pokreni(): Promise<void> {
-    const { slika, fajl, komanda } = JEZICI[this.jezik];
+  async start(): Promise<void> {
+    const { image, file, command } = LANGUAGES[this.language];
     this.folder = await mkdtemp(join(tmpdir(), 'olimijada-'));
-    await writeFile(join(this.folder, fajl), this.kod, { mode: 0o644 });
+    await writeFile(join(this.folder, file), this.code, { mode: 0o644 });
 
-    this.proces = spawn('docker', [
+    this.process = spawn('docker', [
       'run', '--rm', '-i', '--init', '--pull', 'never',
-      '--name', this.ime,
-      '--label', OZNAKA,
+      '--name', this.container,
+      '--label', LABEL,
       '--network', 'none',
       '--read-only',
       '--user', '65534:65534',
@@ -72,61 +72,61 @@ export class DockerBot implements Igrac {
       '--cpus', '0.5',
       '--pids-limit', '32',
       '--log-driver', 'none',
-      '--mount', `type=bind,source=${join(this.folder, fajl)},target=/bot/${fajl},readonly`,
-      slika, ...komanda,
+      '--mount', `type=bind,source=${join(this.folder, file)},target=/bot/${file},readonly`,
+      image, ...command,
     ]);
 
-    this.proces.on('error', (greska) => { this.kvar = greska; this.probudi?.(); });
-    this.proces.on('close', (kod) => { this.izasao = kod; this.probudi?.(); });
-    this.proces.stdin.on('error', () => {}); // bot je ugasen, obradjuje se kroz close
-    this.proces.stdout.setEncoding('utf8').on('data', (deo: string) => {
-      // Visak se odbacuje da bot ne bi mogao da potrosi memoriju servera.
-      if (this.izlaz.length <= MAX_IZLAZ) this.izlaz += deo.slice(0, MAX_IZLAZ + 1);
-      this.probudi?.();
+    this.process.on('error', (error) => { this.failure = error; this.wake?.(); });
+    this.process.on('close', (code) => { this.exitCode = code; this.wake?.(); });
+    this.process.stdin.on('error', () => {}); // the bot has exited, which 'close' handles
+    this.process.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      // Extra output is dropped so a bot cannot use up the server's memory.
+      if (this.output.length <= MAX_OUTPUT) this.output += chunk.slice(0, MAX_OUTPUT + 1);
+      this.wake?.();
     });
-    this.proces.stderr.setEncoding('utf8').on('data', (deo: string) => {
-      if (this.dnevnik.length < MAX_DNEVNIK) this.dnevnik += deo.slice(0, MAX_DNEVNIK - this.dnevnik.length);
+    this.process.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      if (this.log.length < MAX_LOG) this.log += chunk.slice(0, MAX_LOG - this.log.length);
     });
   }
 
-  async potez(tabla: Tabla, ja: Znak): Promise<number> {
-    if (this.izlaz) throw new GreskaBota('ispis pre nego što je bot došao na red');
-    this.proces!.stdin.write(JSON.stringify({ igra: this.igra, tabla, ja }) + '\n');
-    const red = await this.procitajRed(this.prviPotez ? PRVI_POTEZ_MS : POTEZ_MS);
-    this.prviPotez = false;
-    if (!/^\d{1,2}$/.test(red)) throw new GreskaBota(`neispravan odgovor "${red.slice(0, 40)}"`);
-    return Number(red);
+  async move(board: Board, you: Mark): Promise<number> {
+    if (this.output) throw new BotError('EARLY_OUTPUT');
+    this.process!.stdin.write(JSON.stringify({ game: this.game, board, you }) + '\n');
+    const line = await this.readLine(this.firstMove ? FIRST_MOVE_MS : MOVE_MS);
+    this.firstMove = false;
+    if (!/^\d{1,2}$/.test(line)) throw new BotError('INVALID_OUTPUT', line.slice(0, 40));
+    return Number(line);
   }
 
-  async ugasi(): Promise<void> {
-    if (this.proces && this.izasao === undefined && !this.kvar) {
-      const zatvoren = new Promise<void>((gotovo) => this.proces!.once('close', () => gotovo()));
-      await pokreni('docker', ['rm', '-f', this.ime], { timeout: 15000 }).catch(() => {});
-      this.proces.kill();
-      await zatvoren;
+  async stop(): Promise<void> {
+    if (this.process && this.exitCode === undefined && !this.failure) {
+      const closed = new Promise<void>((resolve) => this.process!.once('close', () => resolve()));
+      await run('docker', ['rm', '-f', this.container], { timeout: 15000 }).catch(() => {});
+      this.process.kill();
+      await closed;
     }
     if (this.folder) await rm(this.folder, { recursive: true, force: true });
   }
 
-  private async procitajRed(rokMs: number): Promise<string> {
-    const rok = performance.now() + rokMs;
+  private async readLine(timeoutMs: number): Promise<string> {
+    const deadline = performance.now() + timeoutMs;
     for (;;) {
-      if (this.kvar) throw this.kvar;
-      const kraj = this.izlaz.indexOf('\n');
-      if (kraj >= 0) {
-        const red = this.izlaz.slice(0, kraj).trim();
-        this.izlaz = this.izlaz.slice(kraj + 1);
-        return red;
+      if (this.failure) throw this.failure;
+      const end = this.output.indexOf('\n');
+      if (end >= 0) {
+        const line = this.output.slice(0, end).trim();
+        this.output = this.output.slice(end + 1);
+        return line;
       }
-      if (this.izlaz.length > MAX_IZLAZ) throw new GreskaBota('predugačak ispis');
-      // 125 je greska samog Dockera, a ne bota.
-      if (this.izasao === 125) throw new Error(`Docker: ${this.dnevnik}`);
-      if (this.izasao !== undefined) throw new GreskaBota(`bot se ugasio (kod ${this.izasao})`);
-      const preostalo = rok - performance.now();
-      if (preostalo <= 0) throw new GreskaBota('isteklo vreme za potez');
-      await new Promise<void>((nastavi) => {
-        const tajmer = setTimeout(nastavi, preostalo);
-        this.probudi = () => { clearTimeout(tajmer); nastavi(); };
+      if (this.output.length > MAX_OUTPUT) throw new BotError('OUTPUT_TOO_LONG');
+      // 125 is an error of Docker itself, not of the bot.
+      if (this.exitCode === 125) throw new Error(`Docker: ${this.log}`);
+      if (this.exitCode !== undefined) throw new BotError('CRASHED', String(this.exitCode));
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) throw new BotError('TIMEOUT');
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, remaining);
+        this.wake = () => { clearTimeout(timer); resolve(); };
       });
     }
   }

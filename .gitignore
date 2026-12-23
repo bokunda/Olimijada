@@ -1,23 +1,23 @@
-# Zavisnosti i build
+# Dependencies and builds
 node_modules/
 dist/
 coverage/
 npm-debug.log*
 
-# Tajne
+# Secrets
 .env
 .env.*
 !.env.example
 .htpasswd
 
-# Lokalni podaci
+# Local data
 *.db
 !Demo/Backend/Simulacije.db
 Demo/Backend/public/upload/botovi/*
 Demo/Backend/public/upload/pravila/*
 !Demo/Backend/public/upload/*/.gitkeep
 
-# Alati i OS
+# Tools and OS
 .svn/
 .idea/
 .vscode/

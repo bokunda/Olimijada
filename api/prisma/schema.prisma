@@ -9,121 +9,136 @@ datasource db {
   provider = "postgresql"
 }
 
-model Korisnik {
-  id          Int      @id @default(autoincrement())
-  username    String   @unique
-  lozinkaHash String?
-  admin       Boolean  @default(false)
-  banovan     Boolean  @default(false)
-  kreiran     DateTime @default(now())
-  botovi      Bot[]
-  mecevi      Mec[]
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  /// Null for the built-in account, which nobody can sign in to
+  passwordHash String?
+  isAdmin      Boolean  @default(false)
+  isBanned     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  bots         Bot[]
+  matches      Match[]
 }
 
-enum Igra {
-  XOX
-  CETIRI_U_NIZU
+enum Game {
+  TIC_TAC_TOE
+  CONNECT_FOUR
 }
 
-enum Jezik {
+enum Language {
   JS
   PYTHON
 }
 
 model Bot {
-  id         Int      @id @default(autoincrement())
-  naziv      String
-  igra       Igra
-  jezik      Jezik
-  kod        String
-  obrisan    Boolean  @default(false)
-  kreiran    DateTime @default(now())
-  korisnikId Int
-  korisnik   Korisnik @relation(fields: [korisnikId], references: [id])
-  meceviX    Mec[]    @relation("BotX")
-  meceviO    Mec[]    @relation("BotO")
-  /// Racunaju se samo mecevi izmedju botova razlicitih vlasnika.
-  elo        Int      @default(1000)
-  pobede     Int      @default(0)
-  nereseno   Int      @default(0)
-  porazi     Int      @default(0)
-  prijave    Prijava[]
+  id         Int               @id @default(autoincrement())
+  name       String
+  game       Game
+  language   Language
+  code       String
+  deleted    Boolean           @default(false)
+  createdAt  DateTime          @default(now())
+  ownerId    Int
+  owner      User              @relation(fields: [ownerId], references: [id])
+  matchesAsX Match[]           @relation("BotX")
+  matchesAsO Match[]           @relation("BotO")
+  /// Only matches between bots of different owners count
+  elo        Int               @default(1000)
+  wins       Int               @default(0)
+  draws      Int               @default(0)
+  losses     Int               @default(0)
+  entries    TournamentEntry[]
 
-  @@index([korisnikId])
+  @@index([ownerId])
 }
 
-enum TipTurnira {
-  LIGA
-  KUP
+enum TournamentFormat {
+  LEAGUE
+  CUP
 }
 
-enum StatusTurnira {
-  PRIJAVE
-  U_TOKU
-  ZAVRSEN
-  OTKAZAN
+enum TournamentStatus {
+  REGISTRATION
+  RUNNING
+  FINISHED
+  CANCELLED
 }
 
-model Turnir {
-  id         Int           @id @default(autoincrement())
-  naziv      String
-  igra       Igra
-  tip        TipTurnira
-  status     StatusTurnira @default(PRIJAVE)
-  /// Bot koji je osvojio turnir
-  pobednikId Int?
-  kreiran    DateTime      @default(now())
-  prijave    Prijava[]
-  mecevi     Mec[]
+model Tournament {
+  id        Int               @id @default(autoincrement())
+  name      String
+  game      Game
+  format    TournamentFormat
+  status    TournamentStatus  @default(REGISTRATION)
+  /// The winning bot
+  winnerId  Int?
+  createdAt DateTime          @default(now())
+  entries   TournamentEntry[]
+  matches   Match[]
 
   @@index([status])
 }
 
-model Prijava {
-  turnirId Int
-  botId    Int
-  /// Redni broj po ELO rejtingu, dodeljuje se na pocetku turnira
-  nosilac  Int?
-  turnir   Turnir @relation(fields: [turnirId], references: [id])
-  bot      Bot    @relation(fields: [botId], references: [id])
+model TournamentEntry {
+  tournamentId Int
+  botId        Int
+  /// Rank by ELO, assigned when the tournament starts
+  seed         Int?
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+  bot          Bot        @relation(fields: [botId], references: [id])
 
-  @@id([turnirId, botId])
+  @@id([tournamentId, botId])
 }
 
-enum StatusMeca {
-  CEKA
-  U_TOKU
-  ZAVRSEN
-  GRESKA
+enum MatchStatus {
+  QUEUED
+  RUNNING
+  FINISHED
+  FAILED
 }
 
-model Mec {
-  id          Int        @id @default(autoincrement())
-  igra        Igra
-  status      StatusMeca @default(CEKA)
-  pokusaja    Int        @default(0)
-  botXId      Int
-  botOId      Int
-  botX        Bot        @relation("BotX", fields: [botXId], references: [id])
-  botO        Bot        @relation("BotO", fields: [botOId], references: [id])
-  /// Null za meceve turnira
-  pokrenuoId  Int?
-  pokrenuo    Korisnik?  @relation(fields: [pokrenuoId], references: [id])
-  turnirId    Int?
-  turnir      Turnir?    @relation(fields: [turnirId], references: [id])
-  kolo        Int?
-  par         Int?
-  /// "X", "O" ili null (nereseno ili nezavrsen mec)
-  pobednik    String?
-  razlog      String?
-  potezi      Json       @default("[]")
-  /// Koliko ELO poena je dobio X, a izgubio O. Null ako se mec ne rangira.
-  eloPromena  Int?
-  dnevnikX    String     @default("")
-  dnevnikO    String     @default("")
-  kreiran     DateTime   @default(now())
-  zavrsen     DateTime?
+enum EndReason {
+  LINE
+  DRAW
+  ILLEGAL_MOVE
+  TIMEOUT
+  CRASHED
+  INVALID_OUTPUT
+  OUTPUT_TOO_LONG
+  EARLY_OUTPUT
+  PLATFORM_ERROR
+}
 
-  @@index([turnirId])
+model Match {
+  id            Int         @id @default(autoincrement())
+  game          Game
+  status        MatchStatus @default(QUEUED)
+  attempts      Int         @default(0)
+  botXId        Int
+  botOId        Int
+  botX          Bot         @relation("BotX", fields: [botXId], references: [id])
+  botO          Bot         @relation("BotO", fields: [botOId], references: [id])
+  /// Null for tournament matches
+  requestedById Int?
+  requestedBy   User?       @relation(fields: [requestedById], references: [id])
+  tournamentId  Int?
+  tournament    Tournament? @relation(fields: [tournamentId], references: [id])
+  round         Int?
+  pairing       Int?
+  /// "X", "O" or null (a draw or an unfinished match)
+  winner        String?
+  reason        EndReason?
+  /// The illegal move, the invalid output or the exit code
+  reasonDetail  String?
+  moves         Json        @default("[]")
+  /// ELO points X gained and O lost. Null if the match is not rated.
+  eloChange     Int?
+  logX          String      @default("")
+  logO          String      @default("")
+  createdAt     DateTime    @default(now())
+  finishedAt    DateTime?
+
+  @@index([tournamentId])
   @@index([status])
 }

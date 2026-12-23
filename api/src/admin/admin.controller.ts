@@ -1,38 +1,39 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { IsBoolean } from 'class-validator';
-import { AdminGuard, PrijavljenGuard } from '../auth/prijavljen.guard.js';
-import { BazaService } from '../baza/baza.service.js';
+import { ApiError } from '../api-error.js';
+import { AdminGuard, SessionGuard } from '../auth/session.guard.js';
+import { DbService } from '../db/db.service.js';
 
-class BlokadaDto {
+class BanDto {
   @IsBoolean()
-  banovan: boolean;
+  isBanned: boolean;
 }
 
-/** Ugradjeni nalog nema lozinku i ne prikazuje se. */
-const pravi = { lozinkaHash: { not: null } } as const;
+/** The built-in account has no password and is not listed. */
+const realUsers = { passwordHash: { not: null } } as const;
 
 @Controller('admin')
-@UseGuards(PrijavljenGuard, AdminGuard)
+@UseGuards(SessionGuard, AdminGuard)
 export class AdminController {
-  constructor(private readonly baza: BazaService) {}
+  constructor(private readonly db: DbService) {}
 
-  @Get('korisnici')
-  async korisnici() {
-    const korisnici = await this.baza.korisnik.findMany({
-      where: pravi,
+  @Get('users')
+  async users() {
+    const users = await this.db.user.findMany({
+      where: realUsers,
       select: {
-        id: true, username: true, admin: true, banovan: true, kreiran: true,
-        _count: { select: { botovi: { where: { obrisan: false } } } },
+        id: true, username: true, isAdmin: true, isBanned: true, createdAt: true,
+        _count: { select: { bots: { where: { deleted: false } } } },
       },
       orderBy: { username: 'asc' },
     });
-    return korisnici.map(({ _count, ...k }) => ({ ...k, botova: _count.botovi }));
+    return users.map(({ _count, ...user }) => ({ ...user, botCount: _count.bots }));
   }
 
-  @Post('korisnici/:id/blokada')
+  @Post('users/:id/ban')
   @HttpCode(204)
-  async blokada(@Param('id', ParseIntPipe) id: number, @Body() { banovan }: BlokadaDto) {
-    const { count } = await this.baza.korisnik.updateMany({ where: { id, admin: false, ...pravi }, data: { banovan } });
-    if (!count) throw new NotFoundException('Korisnik ne postoji ili je administrator.');
+  async ban(@Param('id', ParseIntPipe) id: number, @Body() { isBanned }: BanDto) {
+    const { count } = await this.db.user.updateMany({ where: { id, isAdmin: false, ...realUsers }, data: { isBanned } });
+    if (!count) throw new ApiError('USER_NOT_FOUND');
   }
 }

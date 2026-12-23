@@ -1,36 +1,36 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { GreskaBota, odigrajMec } from '../igra/mec.js';
-import { IGRE, type ImeIgre, praznaTabla } from '../igra/igra.js';
-import { DockerBot, type JezikBota, proveriDocker } from './docker-bot.js';
+import { emptyBoard, type GameName, GAMES } from '../game/game.js';
+import { BotError, playMatch } from '../game/match.js';
+import { type BotLanguage, checkDocker, DockerBot } from './docker-bot.js';
 
-// Integracioni testovi: traze pokrenut Docker i slike node:24-alpine i python:3.13-alpine.
-const primer = (ime: string) => readFileSync(`primeri/${ime}`, 'utf8');
+// Integration tests: they need Docker running and the images node:24-alpine and python:3.13-alpine.
+const example = (name: string) => readFileSync(`examples/${name}`, 'utf8');
 
-async function saBotom<T>(
-  igra: ImeIgre,
-  jezik: JezikBota,
-  kod: string,
-  radnja: (bot: DockerBot) => Promise<T>,
+async function withBot<T>(
+  game: GameName,
+  language: BotLanguage,
+  code: string,
+  action: (bot: DockerBot) => Promise<T>,
 ): Promise<T> {
-  const bot = new DockerBot(igra, jezik, kod);
+  const bot = new DockerBot(game, language, code);
   try {
-    await bot.pokreni();
-    return await radnja(bot);
+    await bot.start();
+    return await action(bot);
   } finally {
-    await bot.ugasi();
+    await bot.stop();
   }
 }
 
-const prviPotez = (jezik: JezikBota, kod: string) =>
-  saBotom('XOX', jezik, kod, (bot) => bot.potez(praznaTabla(IGRE.XOX), 'X'));
+const firstMove = (language: BotLanguage, code: string) =>
+  withBot('TIC_TAC_TOE', language, code, (bot) => bot.move(emptyBoard(GAMES.TIC_TAC_TOE), 'X'));
 
-/** Bot izvrsi radnju i javi 1 ako je uspela, a 0 ako je blokirana. */
-const pokusaj = (radnja: string) => `
+/** The bot tries something and reports 1 if it worked, 0 if it was blocked. */
+const attempt = (action: string) => `
 import os, socket, subprocess, sys
 sys.stdin.readline()
 try:
-    ${radnja}
+    ${action}
     print(1, flush=True)
 except BaseException as e:
     print(e, file=sys.stderr)
@@ -38,52 +38,52 @@ except BaseException as e:
 `;
 
 describe('DockerBot', { timeout: 40000, concurrent: true }, () => {
-  beforeAll(() => proveriDocker());
+  beforeAll(() => checkDocker());
   afterAll(() => {
-    const ostali = execFileSync('docker', ['ps', '-aq', '--filter', 'label=olimijada.bot=1']).toString();
-    expect(ostali.trim()).toBe('');
+    const leftovers = execFileSync('docker', ['ps', '-aq', '--filter', 'label=olimijada.bot=1']).toString();
+    expect(leftovers.trim()).toBe('');
   });
 
-  it.each<[ImeIgre, string, string, number]>([
-    ['XOX', 'nasumicni.js', 'pazljivi.py', 5],
-    ['CETIRI_U_NIZU', 'cetiri_nasumicni.js', 'cetiri_pazljivi.py', 7],
-  ])('%s: ceo mec izmedju JS i Python bota', async (igra, js, py, najmanje) => {
-    const r = await saBotom(igra, 'JS', primer(js), (x) =>
-      saBotom(igra, 'PYTHON', primer(py), (o) => odigrajMec(IGRE[igra], { X: x, O: o })),
+  it.each<[GameName, string, string, number]>([
+    ['TIC_TAC_TOE', 'tic_tac_toe_random.js', 'tic_tac_toe_careful.py', 5],
+    ['CONNECT_FOUR', 'connect_four_random.js', 'connect_four_careful.py', 7],
+  ])('%s: a whole match between a JS and a Python bot', async (game, js, py, atLeast) => {
+    const r = await withBot(game, 'JS', example(js), (x) =>
+      withBot(game, 'PYTHON', example(py), (o) => playMatch(GAMES[game], { X: x, O: o })),
     );
-    expect(['Tri u nizu', 'Četiri u nizu', 'Nerešeno']).toContain(r.razlog);
-    expect(r.potezi.length).toBeGreaterThanOrEqual(najmanje);
+    expect(['LINE', 'DRAW']).toContain(r.reason);
+    expect(r.moves.length).toBeGreaterThanOrEqual(atLeast);
   });
 
-  it.each<[string, JezikBota, string, string]>([
-    ['beskonacna petlja', 'JS', 'for(;;);', 'isteklo vreme'],
-    ['sintaksna greska', 'PYTHON', 'def (', 'bot se ugasio'],
-    ['neispravan odgovor', 'PYTHON', 'input(); print("levo")', 'neispravan odgovor'],
-    ['poplava ispisa', 'PYTHON', 'input()\nwhile True: print("x" * 100000, end="")', 'predugačak ispis'],
-    ['ispis bez kraja i memorija', 'JS', 'const a=[]; for(;;) a.push(Buffer.alloc(1e6, 1))', 'bot se ugasio'],
-  ])('%s je poraz', async (_, jezik, kod, poruka) => {
-    const greska = await prviPotez(jezik, kod).catch((e) => e);
-    expect(greska).toBeInstanceOf(GreskaBota);
-    expect(greska.message).toContain(poruka);
+  it.each<[string, BotLanguage, string, string]>([
+    ['infinite loop', 'JS', 'for(;;);', 'TIMEOUT'],
+    ['syntax error', 'PYTHON', 'def (', 'CRASHED'],
+    ['invalid answer', 'PYTHON', 'input(); print("left")', 'INVALID_OUTPUT'],
+    ['output flood', 'PYTHON', 'input()\nwhile True: print("x" * 100000, end="")', 'OUTPUT_TOO_LONG'],
+    ['using up memory', 'JS', 'const a=[]; for(;;) a.push(Buffer.alloc(1e6, 1))', 'CRASHED'],
+  ])('%s loses', async (_, language, code, reason) => {
+    const error = await firstMove(language, code).catch((e) => e);
+    expect(error).toBeInstanceOf(BotError);
+    expect(error.reason).toBe(reason);
   });
 
   it.each([
-    ['mreza', 'socket.create_connection(("1.1.1.1", 53), 2)'],
-    ['pristup hostu', 'socket.gethostbyname("host.docker.internal")'],
-    ['pisanje na disk', 'open("/tmp/x", "w")'],
-    ['izmena koda', 'open("/bot/bot.py", "a")'],
+    ['network', 'socket.create_connection(("1.1.1.1", 53), 2)'],
+    ['reaching the host', 'socket.gethostbyname("host.docker.internal")'],
+    ['writing to disk', 'open("/tmp/x", "w")'],
+    ['changing its code', 'open("/bot/bot.py", "a")'],
     ['root', 'os.setuid(0)'],
-    ['previse procesa', '[subprocess.Popen(["sleep", "5"]) for _ in range(60)]'],
-  ])('blokirano: %s', async (_, radnja) => {
-    expect(await prviPotez('PYTHON', pokusaj(radnja))).toBe(0);
+    ['too many processes', '[subprocess.Popen(["sleep", "5"]) for _ in range(60)]'],
+  ])('blocked: %s', async (_, action) => {
+    expect(await firstMove('PYTHON', attempt(action))).toBe(0);
   });
 
-  it('kontrola: dozvoljena radnja javlja 1', async () => {
-    expect(await prviPotez('PYTHON', pokusaj('subprocess.run(["true"], check=True)'))).toBe(1);
+  it('control: an allowed action reports 1', async () => {
+    expect(await firstMove('PYTHON', attempt('subprocess.run(["true"], check=True)'))).toBe(1);
   });
 
-  it('ne vidi tajne servera', async () => {
-    const kod = 'import os\ninput()\nprint(int("JWT_SECRET" in os.environ or "DATABASE_URL" in os.environ))';
-    expect(await prviPotez('PYTHON', kod)).toBe(0);
+  it("cannot see the server's secrets", async () => {
+    const code = 'import os\ninput()\nprint(int("JWT_SECRET" in os.environ or "DATABASE_URL" in os.environ))';
+    expect(await firstMove('PYTHON', code)).toBe(0);
   });
 });

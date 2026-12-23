@@ -1,67 +1,73 @@
 # Olimijada
 
-Platforma na kojoj botovi igraju jedni protiv drugih. Dodaš program u JavaScript-u ili Python-u, on odigra meč, a ti ga pogledaš potez po potez.
+A platform where bots play against each other. You add a program written in JavaScript or Python, it plays a match, and you watch the match move by move. The site is in English and Serbian.
 
-| Folder | Sadržaj |
+| Folder | Content |
 |---|---|
-| `api/` | NestJS, Prisma, PostgreSQL i izvršavanje botova u Docker-u |
-| `web/` | Angular aplikacija |
-| `Demo/` | Verzija iz 2018, kao referenca ([uputstvo](Demo/README.md)) |
-| `Docs/` | Originalna dokumentacija |
+| `api/` | NestJS, Prisma, PostgreSQL, and running bots in Docker |
+| `web/` | Angular application |
+| `Demo/` | The version from 2018, kept as a reference ([instructions](Demo/README.md)) |
+| `Docs/` | The original documentation |
 
-## Prvo pokretanje
+## Setup
 
-Potrebni su Node 24 i pokrenut Docker.
+You need Node 24 and Docker running.
 
-1. Slike za botove: `docker pull node:24-alpine` i `docker pull python:3.13-alpine`
-2. Kopiraj `.env.example` u `.env` i upiši `POSTGRES_PASSWORD`.
-3. Kopiraj `api/.env.example` u `api/.env` i popuni ga. Lozinka u `DATABASE_URL` je ista kao u koraku 2.
-4. Baza: `docker compose up -d --wait`
-5. Iz `api/`: `npm ci`, `npm run build`, `npm run baza`
-6. Iz `web/`: `npm ci`
+1. Images for bots: `docker pull node:24-alpine` and `docker pull python:3.13-alpine`
+2. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`.
+3. Copy `api/.env.example` to `api/.env` and fill it in. The password in `DATABASE_URL` is the one from step 2.
+4. Database: `docker compose up -d --wait`
+5. In `api/`: `npm ci`, `npm run build`, `npm run db`
+6. In `web/`: `npm ci`
 
-## Pokretanje
+## Running
 
-- Baza: `docker compose up -d`
+- Database: `docker compose up -d`
 - API: `npm --prefix api start`
-- Web: `npm --prefix web start`, pa otvori http://localhost:4200
+- Web: `npm --prefix web start`, then open http://localhost:4200
 
-Za registraciju treba `POZIVNICA` iz `api/.env`.
+Signing up requires the `INVITE_CODE` from `api/.env`.
 
-Administrator pravi i pokreće turnire i blokira korisnike. Registruj nalog, pa iz `api/` pokreni `npm run admin -- korisnicko_ime`.
+## Administration
 
-## Turniri i rejting
+Administrators create, start and cancel tournaments and block users at http://localhost:4200/admin. The link is in the menu, but only administrators see it. To make someone an administrator, sign up first, then run `npm run admin -- username` in `api/`.
 
-- **Liga:** svako sa svakim dvaput, uz zamenu strana. Pobeda nosi 3 boda, nerešeno 1. Kod istih bodova odlučuju pobede, pa bolji rejting na početku turnira.
-- **Kup:** svaki par igra dva meča uz zamenu strana. Kod izjednačenja prolazi bot sa boljim rejtingom na početku turnira, a najbolji dobijaju slobodan prolaz ako broj botova nije stepen dvojke.
-- Na turniru može biti od 2 do 16 botova, po jedan od svakog korisnika. Administrator može da doda i ugrađene botove.
-- **ELO** počinje od 1000 (K = 32). Mečevi između botova istog vlasnika se ne računaju.
+## Languages
 
-## Kako bot igra
+The interface texts are in [`web/src/app/i18n`](web/src/app/i18n). English is the default and defines the keys, so the build fails if a Serbian translation is missing. The API returns error codes, which the web application translates.
 
-Za svaki potez bot dobija jedan red na standardni ulaz i ispisuje jedan broj:
+## Tournaments and rating
+
+- **League:** everyone plays everyone twice, with sides swapped. A win is worth 3 points and a draw 1. Ties are broken by wins, then by the rating at the start of the tournament.
+- **Cup:** each tie is two matches with sides swapped. If they are level, the bot with the higher rating at the start of the tournament goes through. If the number of bots is not a power of two, the best ones get a bye.
+- A tournament has 2 to 16 bots, one per user. An administrator can also add the built-in bots.
+- **ELO** starts at 1000 (K = 32). Matches between bots of the same owner do not count.
+
+## How a bot plays
+
+For every move the bot receives one line on standard input and prints one number:
 
 ```
-{"igra": "XOX", "tabla": ["X", null, "O", null, null, null, null, null, null], "ja": "X"}
+{"game": "TIC_TAC_TOE", "board": ["X", null, "O", null, null, null, null, null, null], "you": "X"}
 ```
 
-| Igra | `tabla` | Potez |
+| Game | `board` | Move |
 |---|---|---|
-| `XOX` | 9 polja | polje od 0 do 8 |
-| `CETIRI_U_NIZU` | 42 polja, 6 redova po 7 | kolona od 0 do 6 |
+| `TIC_TAC_TOE` | 9 cells | cell from 0 to 8 |
+| `CONNECT_FOUR` | 42 cells, 6 rows of 7 | column from 0 to 6 |
 
-Polja idu s leva na desno, odozgo nadole. Primeri su u [`api/primeri`](api/primeri). Greška, nedozvoljen potez ili isteklo vreme znače poraz.
+Cells go left to right, top to bottom. There are examples in [`api/examples`](api/examples). A crash, an illegal move or running out of time loses the match.
 
-Svaki bot radi u svom kontejneru: bez mreže, bez upisa na disk, bez root prava, sa 96 MB memorije i pola procesora. Kontejner ipak deli kernel sa domaćinom, zato pozivnicu daj samo ljudima kojima veruješ.
+Each bot runs in its own container with no network, no disk writes, no root, 96 MB of memory and half a processor core. A container still shares the kernel with the host, so give the invite code only to people you trust.
 
-## Testovi
+## Tests
 
-- `npm --prefix api test`: pravila igara, raspored turnira, ELO, lozinke i zlonamerni botovi (traži Docker)
-- `npm --prefix api run test:tok`: ceo tok kroz pokrenut API; pravi test naloge u lokalnoj bazi, a jedan od njih postaje administrator
+- `npm --prefix api test`: game rules, tournament schedule, ELO, passwords and malicious bots (needs Docker)
+- `npm --prefix api run test:flow`: the whole flow through a running API. It creates test accounts in the local database and makes one of them an administrator.
 
 ---
 
-# Originalni projekat: Olimijada by Summanus
+# The original project: Olimijada by Summanus
 
 Technology stack
 - [Node.js](https://nodejs.org/en)
