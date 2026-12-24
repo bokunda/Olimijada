@@ -1,8 +1,8 @@
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { Board, GameName, Mark } from '../game/game.js';
@@ -10,6 +10,11 @@ import { BotError, type Player } from '../game/match.js';
 
 const run = promisify(execFile);
 const LABEL = 'olimijada.bot';
+
+// Docker reads mounted files from the host. When the API itself runs in a container, the host cannot see
+// its files, so they go through a volume that both of them use.
+const VOLUME = process.env.BOTS_VOLUME;
+const FOLDER = process.env.BOTS_FOLDER ?? tmpdir();
 
 const LANGUAGES = {
   JS: { image: 'node:24-alpine', file: 'bot.js', command: ['node', '--max-old-space-size=48', '/bot/bot.js'] },
@@ -58,8 +63,9 @@ export class DockerBot implements Player {
 
   async start(): Promise<void> {
     const { image, file, command } = LANGUAGES[this.language];
-    this.folder = await mkdtemp(join(tmpdir(), 'olimijada-'));
+    this.folder = await mkdtemp(join(FOLDER, 'olimijada-'));
     await writeFile(join(this.folder, file), this.code, { mode: 0o644 });
+    await chmod(this.folder, 0o755); // the bot runs as another user
 
     this.process = spawn('docker', [
       'run', '--rm', '-i', '--init', '--pull', 'never',
@@ -74,7 +80,9 @@ export class DockerBot implements Player {
       '--cpus', '0.5',
       '--pids-limit', '32',
       '--log-driver', 'none',
-      '--mount', `type=bind,source=${join(this.folder, file)},target=/bot/${file},readonly`,
+      '--mount', VOLUME
+        ? `type=volume,source=${VOLUME},volume-subpath=${basename(this.folder)},target=/bot,readonly`
+        : `type=bind,source=${join(this.folder, file)},target=/bot/${file},readonly`,
       image, ...command,
     ]);
 

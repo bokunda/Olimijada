@@ -1,0 +1,88 @@
+# The whole application. For development, use compose.yaml in the folder above.
+name: olimijada-app
+services:
+  web:
+    build: ../web
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    volumes:
+      - caddy:/data
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build: ../api
+    image: olimijada-api
+    restart: unless-stopped
+    init: true
+    environment: &api-environment
+      DATABASE_URL: postgresql://olimijada:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}@postgres:5432/olimijada
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in deploy/.env}
+      INVITE_CODE: ${INVITE_CODE:?Set INVITE_CODE in deploy/.env}
+      HOST: 0.0.0.0
+      TRUSTED_PROXIES: 1
+      BOTS_VOLUME: olimijada-bots
+      BOTS_FOLDER: /bots
+    volumes:
+      # Starting bots needs Docker, and whoever controls Docker controls the server.
+      # That is why the API has no published port and why the server should run nothing else.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - bots:/bots
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:3000/api/stats']
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      runtime-js:
+        condition: service_completed_successfully
+      runtime-python:
+        condition: service_completed_successfully
+
+  migrate:
+    image: olimijada-api
+    pull_policy: never # built above, under api
+    command: npx prisma migrate deploy
+    environment: *api-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: olimijada
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: olimijada
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U olimijada']
+      interval: 2s
+      retries: 20
+
+  # These two only make sure that the images the bots run on are present.
+  runtime-js:
+    image: node:24-alpine
+    command: 'true'
+    network_mode: none
+  runtime-python:
+    image: python:3.13-alpine
+    command: 'true'
+    network_mode: none
+
+volumes:
+  postgres:
+  caddy:
+  bots:
+    name: olimijada-bots

@@ -13,4 +13,7 @@ export const config = {
   jwtSecret: required('JWT_SECRET'),
   inviteCode: required('INVITE_CODE'),
   port: Number(process.env.PORT) || 3000,
+  host: process.env.HOST || '127.0.0.1',
+  /** How many proxies in front of the API to trust for the visitor's address. Request limits depend on it. */
+  trustedProxies: Number(process.env.TRUSTED_PROXIES) || 0,
 };
