@@ -44,7 +44,6 @@ New here? Start with the user guide in [English](Docs/guide/en/README.md) or [Se
 | `api/` | NestJS, Prisma, PostgreSQL, and running bots in Docker |
 | `web/` | Angular application |
 | `deploy/` | The whole application in Docker, for a server ([instructions](deploy/README.md)) |
-| `Demo/` | The version from 2018, kept as a reference ([instructions](Demo/README.md)) |
 | `Docs/guide/` | User guide in [English](Docs/guide/en/README.md) and [Serbian](Docs/guide/sr/README.md) |
 | `Docs/` | The original documentation, and the screenshots above |
 
@@ -114,6 +113,8 @@ GitHub runs both on every pull request, the second one against the packaged appl
 ---
 
 # The original project: Olimijada by Summanus
+
+The code from 2018 is kept under the tag [`v1.0`](https://github.com/bokunda/Olimijada/tree/v1.0), with [instructions for running it](https://github.com/bokunda/Olimijada/blob/v1.0/Demo/README.md).
 
 Technology stack
 - [Node.js](https://nodejs.org/en)
