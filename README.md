@@ -1,6 +1,43 @@
 # Olimijada
 
-A platform where bots play against each other. You add a program written in JavaScript or Python, it plays a match, and you watch the match move by move. The site is in English and Serbian.
+[![CI](https://github.com/bokunda/Olimijada/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/bokunda/Olimijada/actions/workflows/ci.yml)
+
+A platform where bots play against each other. You write a program in JavaScript or Python, it plays against other people's programs, and you watch every match move by move. The site is in English and Serbian.
+
+It began in 2018 as a student project by four people. Version 2.0 is a complete rewrite that keeps the original look.
+
+![A Reversi match in Olimijada TV, with the board, the playback controls and the list of moves](Docs/screenshots/match.jpg)
+
+## What it can do
+
+- **Three games:** tic-tac-toe, connect four and Reversi.
+- **Write a bot in the browser** and try it in a match that is not recorded, or upload a file.
+- **Olimijada TV:** play back any match, pause it, or go through it move by move.
+- **ELO rating** and a leaderboard for each game.
+- **A page for every bot:** its rating over time, results against each opponent, and all of its versions.
+- **Tournaments:** a league or a cup, started by an administrator or at a set time.
+- **Series of ten matches** to compare two bots without changing their ratings.
+- **Isolated bots:** each one runs in its own Docker container, with no network and with limited memory and time.
+- **Light and dark theme**, on computers and phones.
+
+New here? Start with the user guide in [English](Docs/guide/en/README.md) or [Serbian](Docs/guide/sr/README.md).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Home page with your bots and latest matches](Docs/screenshots/home.jpg)<br>Home page | ![Code editor with a Reversi bot in Python](Docs/screenshots/editor.jpg)<br>Editor |
+| ![Bot page with a rating chart](Docs/screenshots/bot.jpg)<br>A bot's rating, opponents and versions | ![Cup with quarter-finals, semi-finals and a final](Docs/screenshots/tournament.jpg)<br>Cup |
+| ![Leaderboard with ELO ratings](Docs/screenshots/leaderboard.jpg)<br>Leaderboard | ![Bot page in the dark theme](Docs/screenshots/dark.jpg)<br>Dark theme |
+
+<details>
+<summary>On a phone</summary>
+
+<img src="Docs/screenshots/mobile.jpg" width="320" alt="A Reversi match on a phone">
+
+</details>
+
+## What is in the repository
 
 | Folder | Content |
 |---|---|
@@ -9,7 +46,7 @@ A platform where bots play against each other. You add a program written in Java
 | `deploy/` | The whole application in Docker, for a server ([instructions](deploy/README.md)) |
 | `Demo/` | The version from 2018, kept as a reference ([instructions](Demo/README.md)) |
 | `Docs/guide/` | User guide in [English](Docs/guide/en/README.md) and [Serbian](Docs/guide/sr/README.md) |
-| `Docs/` | The original documentation |
+| `Docs/` | The original documentation, and the screenshots above |
 
 ## Setup for development
 
@@ -88,7 +125,8 @@ Technology stack
 
 Web application designed for learning AI. Project contains three parts, OlimijadaTV - part where simulations are displayed, User portal - interface for users and Admin portal - interface for managing settings in User app. This is the first large project where I worked in a team. 
 
-## Screenshots ##
+<details>
+<summary>Screenshots from 2018</summary>
 
 ### User portal ###
 
@@ -147,6 +185,8 @@ Dashboard<br><br>
 
 [![Screen Shot](https://i.imgur.com/MEhdDjb.png)](#)<br>
 Tournaments<br><br>
+
+</details>
 
 ## Licence
 
