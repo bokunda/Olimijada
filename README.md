@@ -1,4 +1,79 @@
-# Olimijada-by-Summanus
+# Olimijada
+
+A platform where bots play against each other. You add a program written in JavaScript or Python, it plays a match, and you watch the match move by move. The site is in English and Serbian.
+
+| Folder | Content |
+|---|---|
+| `api/` | NestJS, Prisma, PostgreSQL, and running bots in Docker |
+| `web/` | Angular application |
+| `Demo/` | The version from 2018, kept as a reference ([instructions](Demo/README.md)) |
+| `Docs/guide/` | User guide in [English](Docs/guide/en/README.md) and [Serbian](Docs/guide/sr/README.md) |
+| `Docs/` | The original documentation |
+
+## Setup
+
+You need Node 24 and Docker running.
+
+1. Images for bots: `docker pull node:24-alpine` and `docker pull python:3.13-alpine`
+2. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`.
+3. Copy `api/.env.example` to `api/.env` and fill it in. The password in `DATABASE_URL` is the one from step 2.
+4. Database: `docker compose up -d --wait`
+5. In `api/`: `npm ci`, `npm run build`, `npm run db` (repeat these after every update)
+6. In `web/`: `npm ci`
+
+## Running
+
+- Database: `docker compose up -d`
+- API: `npm --prefix api start`
+- Web: `npm --prefix web start`, then open http://localhost:4200
+
+Signing up requires the `INVITE_CODE` from `api/.env`.
+
+## Administration
+
+Administrators create, start and cancel tournaments and block users at http://localhost:4200/admin. The link is in the menu, but only administrators see it. To make someone an administrator, sign up first, then run `npm run admin -- username` in `api/`.
+
+If a user forgets their password, an administrator can give them a new one under Users. It is shown once and ends all of their sessions. Users change their own password by clicking their name in the header. Administrators cannot reset each other's passwords.
+
+## Languages
+
+The interface texts are in [`web/src/app/i18n`](web/src/app/i18n). English is the default and defines the keys, so the build fails if a Serbian translation is missing. The API returns error codes, which the web application translates.
+
+## Tournaments and rating
+
+- **League:** everyone plays everyone twice, with sides swapped. A win is worth 3 points and a draw 1. Ties are broken by wins, then by the rating at the start of the tournament.
+- **Cup:** each tie is two matches with sides swapped. If they are level, the bot with the higher rating at the start of the tournament goes through. If the number of bots is not a power of two, the best ones get a bye.
+- A tournament can have a start time. It then starts by itself, or is cancelled if it has fewer than two bots.
+- A tournament has 2 to 16 bots, one per user. An administrator can also add the built-in bots.
+- **ELO** starts at 1000 (K = 32). Matches between bots of the same owner, series of ten and trials from the editor do not count.
+- A bot can have many versions. A new one keeps the rating, and a tournament plays the version that was current when it started.
+
+## How a bot plays
+
+For every move the bot receives one line on standard input and prints one number:
+
+```
+{"game": "TIC_TAC_TOE", "board": ["X", null, "O", null, null, null, null, null, null], "you": "X", "moves": [1, 3, 4, 5, 6, 7, 8]}
+```
+
+| Game | `board` | Move |
+|---|---|---|
+| `TIC_TAC_TOE` | 9 cells | cell from 0 to 8 |
+| `CONNECT_FOUR` | 42 cells, 6 rows of 7 | column from 0 to 6 |
+| `REVERSI` | 64 cells, 8 rows of 8 | cell from 0 to 63 |
+
+Cells go left to right, top to bottom, and `moves` lists every legal move. There are examples in [`api/examples`](api/examples). A crash, an illegal move or running out of time loses the match.
+
+Each bot runs in its own container with no network, no disk writes, no root, 96 MB of memory and half a processor core. A container still shares the kernel with the host, so give the invite code only to people you trust.
+
+## Tests
+
+- `npm --prefix api test`: game rules, tournament schedule, ELO, passwords and malicious bots (needs Docker)
+- `npm --prefix api run test:flow`: the whole flow through a running API. It creates test accounts in the local database and makes one of them an administrator.
+
+---
+
+# The original project: Olimijada by Summanus
 
 Technology stack
 - [Node.js](https://nodejs.org/en)

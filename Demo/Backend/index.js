@@ -7,12 +7,11 @@ const fs = require('fs');
 var path = require('path');
 const dbPristup = require('./database.js');
 var mail = require('./mailer');
-var google = require('googleapis');
 //var OAuth2 = google.auth.OAuth2;
 //var tokMeca = require('./tokMeca').tokMeca;
 
 var tokenGenerator = require('jsonwebtoken');
-var tajniKljuc = '?tajniKljuc-Summanus1481';
+var tajniKljuc = require('./config').jwtSecret;
 
 const ruter = express.Router();
 const urlencodedParser = bodyParser.urlencoded({ extended: true });
@@ -363,9 +362,9 @@ ruter.post('/prenos', function(req,res)
 	
 	
 				var options = {
-					host: req.hostname,
+					host: '127.0.0.1',
 					// promeni za server
-					port: 8008,
+					port: require('./config').gamePort,
 					path: '/prenos',
 					method: 'POST',
 					headers: {
@@ -617,7 +616,7 @@ ruter.get('/sveIgre',function(req,res)
 	dbPristup.UzmiSveIgre(function(igre)
 	{		
 		/*
-        putanjaSlikeIgre = 'http://147.91.204.116:11000/upload/slike/igre/';
+        putanjaSlikeIgre = '/upload/slike/igre/';
 		for(i = 0; i < igre.length; i++)
 		{
 			nazivSlikeIgre = igre[i].nazivSlike;
@@ -3499,9 +3498,9 @@ ruter.post('/prenos/timska', function(req,res)
 	var brojIgraca = req.body.brojIgraca;
 
 	var options = {
-		host: req.hostname,
+		host: '127.0.0.1',
 		// promeni za server
-		port: 8008,
+		port: require('./config').gamePort,
 		path: '/prenos',
 		method: 'POST',
 		headers: {
@@ -3670,9 +3669,9 @@ function ProveriDaLiPostojiSimulacija(igra, mec, callback)
 			
 			
 						var options = {
-							host: req.hostname,
+							host: '127.0.0.1',
 							// promeni za server
-							port: 8008,
+							port: require('./config').gamePort,
 							path: '/prenos',
 							method: 'POST',
 							headers: {
@@ -3742,9 +3741,9 @@ function ProveriDaLiPostojiSimulacija(igra, mec, callback)
 						////////console.log("timska");
 
 						var options = {
-							host: req.hostname,
+							host: '127.0.0.1',
 							// promeni za server
-							port: 8008,
+							port: require('./config').gamePort,
 							path: '/prenos',
 							method: 'POST',
 							headers: {
@@ -3857,9 +3856,9 @@ ruter.post('/prenos',function(req,res)
 						
 						
 							var options = {
-								host: req.hostname,
+								host: '127.0.0.1',
 										// promeni za server
-								port: 11003,
+								port: require('./config').gamePort,
 								path: '/prenos',
 								method: 'POST',
 								headers: {
@@ -4059,9 +4058,9 @@ ruter.post('/prenos/nijeTimska',function(req,res)
 			
 			
 	var options = {
-		host: req.hostname,
+		host: '127.0.0.1',
 		// promeni za server
-		port: 8008,
+		port: require('./config').gamePort,
 		path: '/prenos',
 		method: 'POST',
 		headers: {
@@ -4247,9 +4246,9 @@ ruter.post('/prenos', function(req,res)
 			
 			
 						var options = {
-							host: req.hostname,
+							host: '127.0.0.1',
 							// promeni za server
-							port: 8008,
+							port: require('./config').gamePort,
 							path: '/prenos',
 							method: 'POST',
 							headers: {
@@ -4319,9 +4318,9 @@ ruter.post('/prenos', function(req,res)
 						////////console.log("timska");
 
 						var options = {
-							host: req.hostname,
+							host: '127.0.0.1',
 							// promeni za server
-							port: 8008,
+							port: require('./config').gamePort,
 							path: '/prenos',
 							method: 'POST',
 							headers: {
@@ -4457,7 +4456,8 @@ ruter.post('/dajUsername',uzmiToken,DaLiJeBanovan,function(req,res)
 ruter.get('*',function(req,res)
 {
 	////////console.log("ne postoji ",req.params);
-	res.sendFile("index.html", { root: __dirname });
+	var admin = req.path == '/admin' || req.path.startsWith('/admin/');
+	res.sendFile('index.html', { root: path.join(__dirname, '../Frontend', admin ? 'Admin' : 'Korisnik', 'dist') });
 
 });
 

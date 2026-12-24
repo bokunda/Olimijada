@@ -1,7 +1,0 @@
-console.log('Stella Rossa');
-
-Testira se razresavanje konflikta.
-
-ppppp
-ako se ovde nesto promenilo
-Promena Testnog fajla

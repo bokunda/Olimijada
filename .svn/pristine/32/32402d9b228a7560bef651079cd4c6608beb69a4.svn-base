@@ -1,4 +1,0 @@
-<div class="{{tema}}">
-	<app-header></app-header>
-	
-</div>

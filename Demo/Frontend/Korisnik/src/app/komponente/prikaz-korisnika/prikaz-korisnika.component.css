@@ -79,7 +79,7 @@ h3, h4
     margin: 0 auto;
     padding-bottom: 18px;
     width: 168px;
-    background-image: url('http://147.91.204.116:11000/upload/slike/slicice/medalje/fp-zlato.png');
+    background-image: url('/upload/slike/slicice/medalje/fp-zlato.png');
     background-size: 168px 168px;
 }
 
@@ -113,7 +113,7 @@ h3, h4
     margin: 0 auto;
     padding-bottom: 10px;
     width: 106px;
-    background-image: url('http://147.91.204.116:11000/upload/slike/slicice/medalje/fp-srebro.png');
+    background-image: url('/upload/slike/slicice/medalje/fp-srebro.png');
     background-size: 106px 106px;
 }
 
@@ -144,7 +144,7 @@ h3, h4
     margin: 0 auto;
     padding-bottom: 13px;
     width: 84px;
-    background-image: url('http://147.91.204.116:11000/upload/slike/slicice/medalje/fp-bronze.png');
+    background-image: url('/upload/slike/slicice/medalje/fp-bronze.png');
     background-size: 84px 84px;
 
 }

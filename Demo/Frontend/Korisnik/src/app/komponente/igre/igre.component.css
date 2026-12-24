@@ -37,14 +37,14 @@ span
 
 .dugmeIndividualne
 {
-    background-image: url('http://147.91.204.116:11000/upload/slike/slicice/space.gif');
+    background-image: url('/upload/slike/slicice/space.gif');
     width: 128px;
     height: 128px;
 }
 
 .dugmeTimske
 {
-    background-image: url('http://147.91.204.116:11000/upload/slike/slicice/elements.gif');
+    background-image: url('/upload/slike/slicice/elements.gif');
     width: 128px;
     height: 128px;
 }

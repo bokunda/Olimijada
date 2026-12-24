@@ -1,0 +1,196 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             Int      @id @default(autoincrement())
+  username       String   @unique
+  /// Null for the built-in account, which nobody can sign in to
+  passwordHash   String?
+  isAdmin        Boolean  @default(false)
+  isBanned       Boolean  @default(false)
+  /// Raised when the password changes, which ends all older sessions
+  sessionVersion Int      @default(0)
+  createdAt      DateTime @default(now())
+  bots           Bot[]
+  matches        Match[]
+  series         Series[]
+}
+
+enum Game {
+  TIC_TAC_TOE
+  CONNECT_FOUR
+  REVERSI
+}
+
+enum Language {
+  JS
+  PYTHON
+}
+
+model Bot {
+  id         Int               @id @default(autoincrement())
+  name       String
+  game       Game
+  deleted    Boolean           @default(false)
+  createdAt  DateTime          @default(now())
+  ownerId    Int
+  owner      User              @relation(fields: [ownerId], references: [id])
+  versions   BotVersion[]
+  matchesAsX Match[]           @relation("BotX")
+  matchesAsO Match[]           @relation("BotO")
+  /// Only matches between bots of different owners count
+  elo        Int               @default(1000)
+  wins       Int               @default(0)
+  draws      Int               @default(0)
+  losses     Int               @default(0)
+  entries    TournamentEntry[]
+  seriesAsA  Series[]          @relation("BotA")
+  seriesAsB  Series[]          @relation("BotB")
+
+  @@index([ownerId])
+}
+
+/// The code of a bot. A new version keeps the bot's rating and history.
+model BotVersion {
+  id         Int               @id @default(autoincrement())
+  botId      Int
+  bot        Bot               @relation(fields: [botId], references: [id])
+  number     Int
+  language   Language
+  code       String
+  createdAt  DateTime          @default(now())
+  matchesAsX Match[]           @relation("VersionX")
+  matchesAsO Match[]           @relation("VersionO")
+  entries    TournamentEntry[]
+
+  @@unique([botId, number])
+}
+
+/// Several unrated matches between two bots, with sides swapped
+model Series {
+  id            Int      @id @default(autoincrement())
+  botAId        Int
+  botBId        Int
+  botA          Bot      @relation("BotA", fields: [botAId], references: [id])
+  botB          Bot      @relation("BotB", fields: [botBId], references: [id])
+  requestedById Int
+  requestedBy   User     @relation(fields: [requestedById], references: [id])
+  createdAt     DateTime @default(now())
+  matches       Match[]
+
+  @@index([botAId])
+  @@index([botBId])
+}
+
+enum TournamentFormat {
+  LEAGUE
+  CUP
+}
+
+enum TournamentStatus {
+  REGISTRATION
+  RUNNING
+  FINISHED
+  CANCELLED
+}
+
+model Tournament {
+  id        Int               @id @default(autoincrement())
+  name      String
+  game      Game
+  format    TournamentFormat
+  status    TournamentStatus  @default(REGISTRATION)
+  /// Starts by itself at this time. Null if an administrator starts it.
+  startsAt  DateTime?
+  /// The winning bot
+  winnerId  Int?
+  createdAt DateTime          @default(now())
+  entries   TournamentEntry[]
+  matches   Match[]
+
+  @@index([status])
+}
+
+model TournamentEntry {
+  tournamentId Int
+  botId        Int
+  /// Rank by ELO, assigned when the tournament starts
+  seed         Int?
+  /// The version the bot plays with, fixed when the tournament starts
+  versionId    Int?
+  version      BotVersion? @relation(fields: [versionId], references: [id])
+  tournament   Tournament  @relation(fields: [tournamentId], references: [id])
+  bot          Bot         @relation(fields: [botId], references: [id])
+
+  @@id([tournamentId, botId])
+}
+
+enum MatchStatus {
+  QUEUED
+  RUNNING
+  FINISHED
+  FAILED
+}
+
+enum EndReason {
+  LINE
+  MORE_DISCS
+  DRAW
+  ILLEGAL_MOVE
+  TIMEOUT
+  CRASHED
+  INVALID_OUTPUT
+  OUTPUT_TOO_LONG
+  EARLY_OUTPUT
+  PLATFORM_ERROR
+}
+
+model Match {
+  id            Int         @id @default(autoincrement())
+  game          Game
+  status        MatchStatus @default(QUEUED)
+  attempts      Int         @default(0)
+  botXId        Int
+  botOId        Int
+  botX          Bot         @relation("BotX", fields: [botXId], references: [id])
+  botO          Bot         @relation("BotO", fields: [botOId], references: [id])
+  versionXId    Int
+  versionOId    Int
+  versionX      BotVersion  @relation("VersionX", fields: [versionXId], references: [id])
+  versionO      BotVersion  @relation("VersionO", fields: [versionOId], references: [id])
+  /// Null for tournament matches
+  requestedById Int?
+  requestedBy   User?       @relation(fields: [requestedById], references: [id])
+  tournamentId  Int?
+  tournament    Tournament? @relation(fields: [tournamentId], references: [id])
+  seriesId      Int?
+  series        Series?     @relation(fields: [seriesId], references: [id])
+  round         Int?
+  pairing       Int?
+  /// "X", "O" or null (a draw or an unfinished match)
+  winner        String?
+  reason        EndReason?
+  /// The illegal move, the invalid output or the exit code
+  reasonDetail  String?
+  moves         Json        @default("[]")
+  /// ELO points X gained and O lost. Null if the match is not rated.
+  eloChange     Int?
+  logX          String      @default("")
+  logO          String      @default("")
+  createdAt     DateTime    @default(now())
+  finishedAt    DateTime?
+
+  @@index([tournamentId])
+  @@index([status])
+  @@index([seriesId])
+  @@index([botXId])
+  @@index([botOId])
+}
